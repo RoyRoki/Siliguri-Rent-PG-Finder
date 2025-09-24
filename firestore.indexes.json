@@ -1,0 +1,57 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "rents",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "location", "order": "ASCENDING"},
+        {"fieldPath": "rent", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "rents",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "furnished", "order": "ASCENDING"},
+        {"fieldPath": "rent", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "pgs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "pgType", "order": "ASCENDING"},
+        {"fieldPath": "location", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "pgs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "pgType", "order": "ASCENDING"},
+        {"fieldPath": "minPrice", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "leads",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "leads",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "preferredLocation", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

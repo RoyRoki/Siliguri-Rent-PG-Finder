@@ -1,0 +1,34 @@
+# Cursor Rules for Siliguri Rent & PG Finder
+
+## Development Server Configuration
+- Always run the development server on port 5173
+- Use `npm run dev` to start the development server
+- The application should be accessible at http://localhost:5173/
+
+## Project Structure
+- This is a React + Vite project for a rental and PG finder platform
+- Firebase is used for authentication, database, and storage
+- Admin panel is available at /admin routes
+- User-facing website is available at root routes
+
+## Firebase Configuration
+- Project ID: brokerinsiliguri
+- Google OAuth is configured for admin authentication
+- Environment variables are stored in .env file
+- Always ensure Firebase config is properly set before testing
+
+## Code Standards
+- Use functional components with hooks
+- Follow React best practices
+- Use Tailwind CSS for styling
+- Maintain consistent file structure in src/ directory
+
+## Testing
+- Test Google OAuth at http://localhost:5173/admin/login
+- Ensure admin role is set in Firestore after first Google login
+- Check for COOP errors in browser console
+
+## Port Configuration
+- Development server MUST run on port 5173
+- If port 5173 is occupied, kill existing processes before starting
+- Never change the default port configuration
