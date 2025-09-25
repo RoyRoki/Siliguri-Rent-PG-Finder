@@ -2,6 +2,9 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from '../contexts/AuthContext';
 import { AppProvider } from '../contexts/AppContext';
+import { ThemeProvider } from '../contexts/ThemeContext';
+import { WishlistProvider } from '../contexts/WishlistContext';
+import { OnboardingProvider } from '../contexts/OnboardingContext';
 
 // Public pages
 import HomePage from '../pages/user/HomePage';
@@ -30,8 +33,11 @@ const AppRouter = () => {
   return (
     <BrowserRouter>
       <ErrorBoundary>
-        <AuthProvider>
-          <AppProvider>
+        <ThemeProvider>
+          <OnboardingProvider>
+            <WishlistProvider>
+              <AuthProvider>
+                <AppProvider>
             <div className="min-h-screen bg-gray-50">
               <LoadingSpinner />
               <NotificationContainer />
@@ -43,7 +49,7 @@ const AppRouter = () => {
                   <Route path="properties" element={<PropertyListings />} />
                   <Route path="rent" element={<PropertyListings type="rent" />} />
                   <Route path="pg" element={<PropertyListings type="pg" />} />
-                  <Route path="property/:type/:id" element={<PropertyDetails />} />
+                  <Route path="property/:id" element={<PropertyDetails />} />
                   <Route path="about" element={<AboutPage />} />
                   <Route path="contact" element={<ContactPage />} />
                 </Route>
@@ -71,8 +77,11 @@ const AppRouter = () => {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </div>
-          </AppProvider>
-        </AuthProvider>
+                </AppProvider>
+              </AuthProvider>
+            </WishlistProvider>
+          </OnboardingProvider>
+        </ThemeProvider>
       </ErrorBoundary>
     </BrowserRouter>
   );

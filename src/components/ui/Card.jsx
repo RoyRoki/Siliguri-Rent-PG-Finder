@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { clsx } from 'clsx';
 
 const Card = ({
@@ -7,15 +8,37 @@ const Card = ({
   padding = true,
   shadow = true,
   hover = false,
+  glass = false,
+  glow = false,
+  animated = false,
   ...props
 }) => {
   const classes = clsx(
-    'bg-white rounded-lg border border-gray-200',
-    shadow && 'shadow-md',
-    hover && 'hover:shadow-lg transition-shadow duration-200',
+    'rounded-2xl border transition-all duration-300',
+    glass 
+      ? 'backdrop-blur-md bg-white/70 dark:bg-gray-900/70 border-white/20 dark:border-gray-700/20 shadow-glass dark:shadow-glass-dark'
+      : 'bg-white dark:bg-gray-800 border-gray-200/60 dark:border-gray-700/60',
+    shadow && !glass && 'shadow-soft dark:shadow-soft-dark',
+    hover && 'hover:shadow-xl hover:scale-[1.02] cursor-pointer',
+    glow && 'shadow-glow-primary',
     padding && 'p-6',
     className
   );
+
+  if (animated) {
+    return (
+      <motion.div 
+        className={classes} 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        whileHover={hover ? { scale: 1.02 } : undefined}
+        transition={{ duration: 0.3 }}
+        {...props}
+      >
+        {children}
+      </motion.div>
+    );
+  }
 
   return (
     <div className={classes} {...props}>

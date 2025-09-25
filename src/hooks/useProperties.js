@@ -32,7 +32,26 @@ export const useProperties = (type = 'both', filters = {}) => {
         return bTime - aTime;
       });
 
-      setProperties(results);
+      // Debug: Check for duplicate IDs
+      const ids = results.map(p => p.id);
+      const uniqueIds = [...new Set(ids)];
+      if (ids.length !== uniqueIds.length) {
+        console.warn('Duplicate IDs in fetchProperties:', ids);
+        console.warn('Unique IDs:', uniqueIds);
+        // Remove duplicates by keeping only the first occurrence
+        const seen = new Set();
+        const uniqueResults = results.filter(item => {
+          if (seen.has(item.id)) {
+            return false;
+          }
+          seen.add(item.id);
+          return true;
+        });
+        console.log('Removed duplicates, original length:', results.length, 'unique length:', uniqueResults.length);
+        setProperties(uniqueResults);
+      } else {
+        setProperties(results);
+      }
     } catch (err) {
       console.error('Fetch properties error:', err);
       setError(err.message);
@@ -59,7 +78,26 @@ export const useProperties = (type = 'both', filters = {}) => {
         return bTime - aTime;
       });
 
-      setProperties(combinedResults);
+      // Debug: Check for duplicate IDs in search results
+      const ids = combinedResults.map(p => p.id);
+      const uniqueIds = [...new Set(ids)];
+      if (ids.length !== uniqueIds.length) {
+        console.warn('Duplicate IDs in searchProperties:', ids);
+        console.warn('Unique IDs:', uniqueIds);
+        // Remove duplicates by keeping only the first occurrence
+        const seen = new Set();
+        const uniqueResults = combinedResults.filter(item => {
+          if (seen.has(item.id)) {
+            return false;
+          }
+          seen.add(item.id);
+          return true;
+        });
+        console.log('Removed duplicates in search, original length:', combinedResults.length, 'unique length:', uniqueResults.length);
+        setProperties(uniqueResults);
+      } else {
+        setProperties(combinedResults);
+      }
       return combinedResults;
     } catch (err) {
       console.error('Search properties error:', err);

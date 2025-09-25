@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { clsx } from 'clsx';
 
 const Button = ({
@@ -49,10 +50,13 @@ const Button = ({
   );
 
   return (
-    <button
+    <motion.button
       type={type}
       disabled={disabled || loading}
       className={classes}
+      whileHover={{ scale: disabled || loading ? 1 : 1.02 }}
+      whileTap={{ scale: disabled || loading ? 1 : 0.98 }}
+      transition={{ duration: 0.2 }}
       {...props}
     >
       {loading && <LoadingSpinner />}
@@ -66,7 +70,7 @@ const Button = ({
       {icon && iconPosition === 'right' && !loading && (
         <span className="ml-2">{icon}</span>
       )}
-    </button>
+    </motion.button>
   );
 };
 
