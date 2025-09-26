@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MagnifyingGlassIcon, FunnelIcon, HeartIcon, MapPinIcon, CurrencyRupeeIcon, EyeIcon, PhoneIcon } from '@heroicons/react/24/outline';
-import { HeartIcon as HeartSolidIcon } from '@heroicons/react/24/solid';
-import Card from '../../components/ui/Card';
-import Button from '../../components/ui/Button';
+import { MagnifyingGlassIcon, FunnelIcon } from '@heroicons/react/24/outline';
 import { SearchResultsSkeleton } from '../../components/ui/Skeleton';
 import ModernDropdown from '../../components/ui/ModernDropdown';
+import PropertyCard from '../../components/ui/PropertyCard';
 import { useProperties } from '../../hooks/useProperties';
 import { useWishlist } from '../../contexts/WishlistContext';
 
@@ -235,125 +233,21 @@ const PropertyListings = ({ type = 'both' }) => {
         <SearchResultsSkeleton count={6} />
       ) : !error && (
         <motion.div 
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 lg:gap-8"
+          className="property-grid"
           variants={containerVariants}
           initial="hidden"
           animate="visible"
         >
           {properties.map((property, index) => (
-            <motion.div
+            <PropertyCard
               key={`${property.id}-${index}`}
+              property={property}
+              index={index}
+              wishlist={Array.from(favorites)}
+              onToggleWishlist={toggleFavorite}
               variants={itemVariants}
               whileHover={{ y: -8 }}
-              className="group"
-            >
-              <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden group">
-                {/* Property Image */}
-                <div className="relative aspect-video bg-gradient-to-br from-gray-200 to-gray-300 overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-                  <div className="absolute inset-0 flex items-center justify-center text-gray-500">
-                    Property Image {property.id}
-                  </div>
-                  
-                  {/* Favorite Button */}
-                  <motion.button
-                    className="absolute top-4 right-4 p-2 bg-white/90 dark:bg-gray-800/90 rounded-full shadow-lg backdrop-blur-sm"
-                    onClick={() => toggleFavorite(property.id)}
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
-                  >
-                    {favorites.has(property.id) ? (
-                      <HeartSolidIcon className="h-5 w-5 text-red-500" />
-                    ) : (
-                      <HeartIcon className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-                    )}
-                  </motion.button>
-                  
-                  {/* Property Type Badge */}
-                  <div className="absolute top-4 left-4">
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium backdrop-blur-sm ${
-                      property.type === 'rent' 
-                        ? 'bg-blue-100/90 text-blue-800' 
-                        : 'bg-green-100/90 text-green-800'
-                    }`}>
-                      {property.type.toUpperCase()}
-                    </span>
-                  </div>
-                </div>
-                
-                {/* Property Details */}
-                <div className="p-6 space-y-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-lg text-gray-900 dark:text-gray-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                        {property.title || property.name}
-                      </h3>
-                      <div className="flex items-center mt-1 text-gray-600 dark:text-gray-400">
-                        <MapPinIcon className="h-4 w-4 mr-1" />
-                        <span className="text-sm">{property.location}</span>
-                      </div>
-                    </div>
-                    
-                    <div className="text-right">
-                      <div className="flex items-center text-2xl font-bold text-blue-600 dark:text-blue-400">
-                        <CurrencyRupeeIcon className="h-6 w-6" />
-                        {property.type === 'rent' 
-                          ? property.rent?.toLocaleString() 
-                          : property.minPrice?.toLocaleString()
-                        }
-                      </div>
-                      <span className="text-xs text-gray-500">
-                        {property.type === 'rent' ? '/month' : '/month'}
-                      </span>
-                    </div>
-                  </div>
-                  
-                  {/* Amenities */}
-                  <div className="flex flex-wrap gap-2">
-                    {(property.amenities || []).slice(0, 3).map((amenity, i) => (
-                      <span 
-                        key={i}
-                        className="px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg"
-                      >
-                        {amenity}
-                      </span>
-                    ))}
-                    {(property.amenities || []).length > 3 && (
-                      <span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg">
-                        +{(property.amenities || []).length - 3} more
-                      </span>
-                    )}
-                  </div>
-                  
-                  {/* Property Type Specific Info */}
-                  {property.type === 'pg' && property.pgType && (
-                    <div className="flex items-center text-sm text-gray-600 dark:text-gray-400">
-                      <span className="px-2 py-1 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 text-xs rounded-lg">
-                        {property.pgType.charAt(0).toUpperCase() + property.pgType.slice(1)}
-                      </span>
-                    </div>
-                  )}
-                  
-                  
-                  {/* Action Buttons */}
-                  <div className="flex gap-2 items-stretch">
-                    <button 
-                      className="flex-1 px-4 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-medium transition-all duration-200 shadow-md hover:shadow-lg group-hover:shadow-lg flex items-center justify-center"
-                      onClick={() => window.location.href = `/property/${property.id}?type=${property.type}`}
-                    >
-                      <EyeIcon className="h-4 w-4 mr-2" />
-                      View Details
-                    </button>
-                    
-                    <button 
-                      className="px-4 py-3 border-2 border-blue-500 text-blue-600 hover:bg-blue-500 hover:text-white rounded-xl font-medium transition-all duration-200 flex items-center justify-center min-w-[48px]"
-                    >
-                      <PhoneIcon className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
+            />
           ))}
         </motion.div>
       )}

@@ -12,6 +12,7 @@ const ModernDropdown = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [borderColor, setBorderColor] = useState('#e5e7eb');
   const dropdownRef = useRef(null);
   const optionRefs = useRef([]);
 
@@ -25,6 +26,25 @@ const ModernDropdown = ({
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const updateBorderColor = () => {
+      const isDark = document.documentElement.classList.contains('dark');
+      setBorderColor(isDark ? '#4b5563' : '#e5e7eb');
+    };
+
+    // Initial check
+    updateBorderColor();
+
+    // Watch for theme changes
+    const observer = new MutationObserver(updateBorderColor);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class']
+    });
+
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -81,17 +101,25 @@ const ModernDropdown = ({
   const selectedOption = options.find(option => option.value === value);
 
   return (
-    <div className={`relative ${className}`} ref={dropdownRef}>
+    <div className={`relative ${className}`} ref={dropdownRef} style={{ WebkitAppearance: 'none' }}>
       <motion.button
         type="button"
         className={`
-          w-full px-4 py-3 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 
+          w-full px-4 py-3 bg-white dark:bg-gray-700 
           rounded-xl text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 
-          focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 cursor-pointer 
-          hover:border-gray-300 dark:hover:border-gray-500 shadow-sm hover:shadow-md
+          focus:ring-blue-500 transition-all duration-200 cursor-pointer 
+          shadow-sm hover:shadow-md
           flex items-center justify-between text-left min-h-[48px]
+          outline-none appearance-none
           ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
         `}
+        style={{ 
+          WebkitAppearance: 'none', 
+          MozAppearance: 'none', 
+          appearance: 'none',
+          border: `1px solid ${borderColor}`,
+          borderRadius: '0.75rem'
+        }}
         onClick={() => !disabled && setIsOpen(!isOpen)}
         onKeyDown={handleKeyDown}
         disabled={disabled}
@@ -116,7 +144,7 @@ const ModernDropdown = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute z-50 w-full mt-2 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl shadow-lg overflow-hidden"
+            className="absolute z-50 w-full mt-2 bg-white dark:bg-gray-700 rounded-xl shadow-lg overflow-hidden"
           >
             <div className="max-h-60 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600 scrollbar-track-transparent">
               {options.map((option, index) => (
@@ -130,6 +158,7 @@ const ModernDropdown = ({
                       : 'text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600'
                     }
                     ${value === option.value ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' : ''}
+                    outline-none
                   `}
                   onClick={() => handleSelect(option)}
                   onMouseEnter={() => setHighlightedIndex(index)}

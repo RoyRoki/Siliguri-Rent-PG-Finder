@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MagnifyingGlassIcon, ShieldCheckIcon, PhoneIcon, MapPinIcon, HeartIcon, EyeIcon, HomeIcon, BuildingOfficeIcon } from '@heroicons/react/24/outline';
+import { MagnifyingGlassIcon, ShieldCheckIcon, PhoneIcon, MapPinIcon, HeartIcon, EyeIcon, HomeIcon, BuildingOfficeIcon, FunnelIcon } from '@heroicons/react/24/outline';
 import { HeartIcon as HeartSolidIcon } from '@heroicons/react/24/solid';
 import { Link } from 'react-router-dom';
+import ModernDropdown from '../../components/ui/ModernDropdown';
+import SearchableDropdown from '../../components/ui/SearchableDropdown';
+import PropertyCard from '../../components/ui/PropertyCard';
 
 const HomePage = () => {
   const [searchFilters, setSearchFilters] = useState({
@@ -10,10 +13,46 @@ const HomePage = () => {
     location: '',
     priceRange: ''
   });
+  const [sortBy, setSortBy] = useState('newest');
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [wishlist, setWishlist] = useState([]);
+  
+  // Dropdown options
+  const propertyTypeOptions = [
+    { value: '', label: 'Property Type' },
+    { value: 'rent', label: 'Rent' },
+    { value: 'pg', label: 'PG' }
+  ];
+  
+  const locationOptions = [
+    { value: '', label: 'Location' },
+    { value: 'Sevoke Road', label: 'Sevoke Road' },
+    { value: 'Hill Cart Road', label: 'Hill Cart Road' },
+    { value: 'Pradhan Nagar', label: 'Pradhan Nagar' },
+    { value: 'Matigara', label: 'Matigara' },
+    { value: 'Bidhan Nagar', label: 'Bidhan Nagar' },
+    { value: 'Sukna', label: 'Sukna' },
+    { value: 'Bagdogra', label: 'Bagdogra' },
+    { value: 'NJP Railway Station Area', label: 'NJP Railway Station Area' },
+    { value: 'City Center', label: 'City Center' },
+    { value: 'Salugara', label: 'Salugara' }
+  ];
+  
+  const priceRangeOptions = [
+    { value: '', label: 'Price Range' },
+    { value: 'Under 5000', label: 'Under ₹5,000' },
+    { value: '5000-10000', label: '₹5,000 - ₹10,000' },
+    { value: 'Above 10000', label: 'Above ₹10,000' }
+  ];
+  
+  const sortOptions = [
+    { value: 'newest', label: 'Newest' },
+    { value: 'price-low-high', label: 'Price: Low to High' },
+    { value: 'price-high-low', label: 'Price: High to Low' },
+    { value: 'rating', label: 'Rating' }
+  ];
   
   // Mock property data
   const mockProperties = [
@@ -88,6 +127,90 @@ const HomePage = () => {
       rating: 4.0,
       reviews: 18,
       verified: true
+    },
+    {
+      id: 7,
+      title: 'Comfortable 1BHK Near Airport',
+      location: 'Bagdogra',
+      price: 7000,
+      type: 'rent',
+      image: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80',
+      amenities: ['Airport Shuttle', 'Parking', 'WiFi'],
+      rating: 4.3,
+      reviews: 12,
+      verified: true
+    },
+    {
+      id: 8,
+      title: 'Premium PG in City Center',
+      location: 'City Center',
+      price: 8500,
+      type: 'pg',
+      image: 'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2069&q=80',
+      amenities: ['AC', 'WiFi', 'Gym', 'Cafeteria'],
+      rating: 4.9,
+      reviews: 38,
+      verified: true
+    },
+    {
+      id: 9,
+      title: 'Spacious Room Near NJP',
+      location: 'NJP Railway Station Area',
+      price: 6000,
+      type: 'pg',
+      image: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2058&q=80',
+      amenities: ['WiFi', 'Meals', 'Laundry', 'Transport'],
+      rating: 4.1,
+      reviews: 25,
+      verified: true
+    },
+    {
+      id: 10,
+      title: 'Modern Apartment in Matigara',
+      location: 'Matigara',
+      price: 9500,
+      type: 'rent',
+      image: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80',
+      amenities: ['Furnished', 'Balcony', 'Parking', 'Security'],
+      rating: 4.4,
+      reviews: 19,
+      verified: true
+    },
+    {
+      id: 11,
+      title: 'Cozy Room in Bidhan Nagar',
+      location: 'Bidhan Nagar',
+      price: 5500,
+      type: 'pg',
+      image: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80',
+      amenities: ['WiFi', 'Meals', 'Laundry'],
+      rating: 4.0,
+      reviews: 14,
+      verified: true
+    },
+    {
+      id: 12,
+      title: 'Luxury Villa in Sukna',
+      location: 'Sukna',
+      price: 15000,
+      type: 'rent',
+      image: 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80',
+      amenities: ['Garden', 'Pool', 'Parking', 'Security', 'Furnished'],
+      rating: 4.7,
+      reviews: 31,
+      verified: true
+    },
+    {
+      id: 13,
+      title: 'Budget PG in Salugara',
+      location: 'Salugara',
+      price: 4000,
+      type: 'pg',
+      image: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2058&q=80',
+      amenities: ['WiFi', 'Meals'],
+      rating: 3.8,
+      reviews: 8,
+      verified: true
     }
   ];
   
@@ -117,6 +240,23 @@ const HomePage = () => {
         } else if (searchFilters.priceRange.includes('Above')) {
           filtered = filtered.filter(property => property.price > min);
         }
+      }
+      
+      // Apply sorting
+      switch (sortBy) {
+        case 'price-low-high':
+          filtered = filtered.sort((a, b) => a.price - b.price);
+          break;
+        case 'price-high-low':
+          filtered = filtered.sort((a, b) => b.price - a.price);
+          break;
+        case 'rating':
+          filtered = filtered.sort((a, b) => b.rating - a.rating);
+          break;
+        case 'newest':
+        default:
+          filtered = filtered.sort((a, b) => b.id - a.id);
+          break;
       }
       
       setSearchResults(filtered);
@@ -198,51 +338,36 @@ const HomePage = () => {
             
             {/* Search Bar */}
             <motion.div 
-              className="max-w-4xl mx-auto"
+              className="max-w-5xl mx-auto"
               variants={itemVariants}
             >
-              <div className="card-glass backdrop-blur-xl p-8 shadow-2xl border border-white/20" data-tour="search-bar">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                  <div className="relative">
-                    <select 
-                      className="input-glass w-full text-gray-900 dark:text-gray-100"
-                      value={searchFilters.propertyType}
-                      onChange={(e) => setSearchFilters(prev => ({ ...prev, propertyType: e.target.value }))}
-                    >
-                      <option value="">Property Type</option>
-                      <option value="rent">Rent</option>
-                      <option value="pg">PG</option>
-                    </select>
-                  </div>
+              <div className="bg-white/5 backdrop-blur-xl p-6 shadow-2xl border border-white/10 rounded-2xl" data-tour="search-bar">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                  <ModernDropdown
+                    options={propertyTypeOptions}
+                    value={searchFilters.propertyType}
+                    onChange={(value) => setSearchFilters(prev => ({ ...prev, propertyType: value }))}
+                    className="backdrop-blur-sm shadow-sm"
+                  />
                   
-                  <div className="relative">
-                    <select 
-                      className="input-glass w-full text-gray-900 dark:text-gray-100"
-                      value={searchFilters.location}
-                      onChange={(e) => setSearchFilters(prev => ({ ...prev, location: e.target.value }))}
-                    >
-                      <option value="">Location</option>
-                      <option value="Sevoke Road">Sevoke Road</option>
-                      <option value="Hill Cart Road">Hill Cart Road</option>
-                      <option value="Pradhan Nagar">Pradhan Nagar</option>
-                    </select>
-                  </div>
+                  <SearchableDropdown
+                    options={locationOptions}
+                    value={searchFilters.location}
+                    onChange={(value) => setSearchFilters(prev => ({ ...prev, location: value }))}
+                    className="backdrop-blur-sm shadow-sm"
+                    placeholder="Location"
+                    searchPlaceholder="Search locations..."
+                  />
                   
-                  <div className="relative">
-                    <select 
-                      className="input-glass w-full text-gray-900 dark:text-gray-100"
-                      value={searchFilters.priceRange}
-                      onChange={(e) => setSearchFilters(prev => ({ ...prev, priceRange: e.target.value }))}
-                    >
-                      <option value="">Price Range</option>
-                      <option value="Under 5000">Under ₹5,000</option>
-                      <option value="5000-10000">₹5,000 - ₹10,000</option>
-                      <option value="Above 10000">Above ₹10,000</option>
-                    </select>
-                  </div>
+                  <ModernDropdown
+                    options={priceRangeOptions}
+                    value={searchFilters.priceRange}
+                    onChange={(value) => setSearchFilters(prev => ({ ...prev, priceRange: value }))}
+                    className=" backdrop-blur-sm shadow-sm"
+                  />
                   
                   <motion.button 
-                    className="btn btn-primary btn-lg group relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all duration-200 shadow-lg hover:shadow-xl group relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed"
                     data-tour="search-button"
                     whileHover={{ scale: isSearching ? 1 : 1.02 }}
                     whileTap={{ scale: isSearching ? 1 : 0.98 }}
@@ -251,18 +376,20 @@ const HomePage = () => {
                   >
                     {isSearching ? (
                       <>
-                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
                         Searching...
                       </>
                     ) : (
                       <>
-                        <MagnifyingGlassIcon className="h-5 w-5 mr-2" />
+                        <MagnifyingGlassIcon className="h-5 w-5" />
                         Search
                       </>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700"></div>
                   </motion.button>
                 </div>
+                
+
               </div>
             </motion.div>
           </motion.div>
@@ -368,123 +495,13 @@ const HomePage = () => {
                 
                 <div className="property-grid search-results">
                   {searchResults.map((property, index) => (
-                    <motion.div
+                    <PropertyCard
                       key={property.id}
-                      className="property-card card card-hover search-result-item group relative"
-                      initial={{ opacity: 0, y: 30 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.1, duration: 0.5 }}
-                      whileHover={{ y: -8 }}
-                    >
-                      {/* Property Image */}
-                      <div className="relative overflow-hidden rounded-xl mb-4">
-                        <img 
-                          src={property.image} 
-                          alt={property.title}
-                          className="property-image w-full h-48 object-cover transition-transform duration-500 group-hover:scale-110"
-                        />
-                        
-                        {/* Property Type Badge */}
-                        <div className="absolute top-3 left-3">
-                          <span className={`badge text-xs px-3 py-1 rounded-full font-medium ${
-                            property.type === 'rent' 
-                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' 
-                              : 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
-                          }`}>
-                            {property.type === 'rent' ? 'RENT' : 'PG'}
-                          </span>
-                        </div>
-                        
-                        {/* Verified Badge */}
-                        {property.verified && (
-                          <div className="absolute top-3 right-3">
-                            <div className="bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300 px-2 py-1 rounded-full text-xs font-medium flex items-center">
-                              <ShieldCheckIcon className="h-3 w-3 mr-1" />
-                              Verified
-                            </div>
-                          </div>
-                        )}
-                        
-                        {/* Wishlist Button */}
-                        <motion.button
-                          className={`wishlist-btn absolute bottom-3 right-3 p-2 rounded-full backdrop-blur-sm transition-all duration-300 ${
-                            wishlist.includes(property.id)
-                              ? 'bg-red-500 text-white'
-                              : 'bg-white/80 text-gray-600 hover:bg-white hover:text-red-500'
-                          }`}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            toggleWishlist(property.id);
-                          }}
-                          whileHover={{ scale: 1.1 }}
-                          whileTap={{ scale: 0.9 }}
-                        >
-                          {wishlist.includes(property.id) ? (
-                            <HeartSolidIcon className="h-5 w-5" />
-                          ) : (
-                            <HeartIcon className="h-5 w-5" />
-                          )}
-                        </motion.button>
-                      </div>
-                      
-                      {/* Property Details */}
-                      <div className="space-y-3">
-                        <div className="flex items-start justify-between">
-                          <h3 className="font-semibold text-lg text-gray-900 dark:text-gray-100 line-clamp-2">
-                            {property.title}
-                          </h3>
-                        </div>
-                        
-                        <div className="flex items-center text-gray-600 dark:text-gray-400 text-sm">
-                          <MapPinIcon className="h-4 w-4 mr-1 text-primary-500" />
-                          {property.location}
-                        </div>
-                        
-                        {/* Amenities */}
-                        <div className="flex flex-wrap gap-1">
-                          {property.amenities.slice(0, 3).map((amenity, idx) => (
-                            <span key={idx} className="text-xs bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-2 py-1 rounded">
-                              {amenity}
-                            </span>
-                          ))}
-                          {property.amenities.length > 3 && (
-                            <span className="text-xs text-gray-500 dark:text-gray-400">+{property.amenities.length - 3} more</span>
-                          )}
-                        </div>
-                        
-                        {/* Price */}
-                        <div className="flex justify-start">
-                          <div className="text-left">
-                            <div className="text-2xl font-bold text-primary-600 dark:text-primary-400 price-highlight">
-                              ₹{property.price.toLocaleString()}
-                            </div>
-                            <div className="text-xs text-gray-500 dark:text-gray-400">per month</div>
-                          </div>
-                        </div>
-                        
-                        {/* Action Buttons */}
-                        <div className="flex gap-2 pt-2">
-                          <Link to={`/property/${property.id}`} className="flex-1">
-                            <motion.button 
-                              className="btn btn-primary w-full text-sm"
-                              whileHover={{ scale: 1.02 }}
-                              whileTap={{ scale: 0.98 }}
-                            >
-                              <EyeIcon className="h-4 w-4 mr-1" />
-                              View Details
-                            </motion.button>
-                          </Link>
-                          
-                          <motion.button 
-                            className="btn btn-outline text-sm px-3"
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
-                          >
-                            <PhoneIcon className="h-4 w-4" />
-                          </motion.button>
-                        </div>
-                      </div>
-                    </motion.div>
+                      property={property}
+                      index={index}
+                      wishlist={wishlist}
+                      onToggleWishlist={toggleWishlist}
+                    />
                   ))}
                 </div>
                 
@@ -545,121 +562,15 @@ const HomePage = () => {
               
               <div className="property-grid">
                 {mockProperties.slice(0, 6).map((property, index) => (
-                  <motion.div
+                  <PropertyCard
                     key={property.id}
-                    className="property-card card card-hover group relative"
+                    property={property}
+                    index={index}
+                    wishlist={wishlist}
+                    onToggleWishlist={toggleWishlist}
                     variants={itemVariants}
                     whileHover={{ y: -8 }}
-                  >
-                    {/* Property Image */}
-                    <div className="relative overflow-hidden rounded-xl mb-4">
-                      <img 
-                        src={property.image} 
-                        alt={property.title}
-                        className="property-image w-full h-48 object-cover transition-transform duration-500 group-hover:scale-110"
-                      />
-                      
-                      {/* Property Type Badge */}
-                      <div className="absolute top-3 left-3">
-                        <span className={`badge text-xs px-3 py-1 rounded-full font-medium ${
-                          property.type === 'rent' 
-                            ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' 
-                            : 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
-                        }`}>
-                          {property.type === 'rent' ? 'RENT' : 'PG'}
-                        </span>
-                      </div>
-                      
-                      {/* Verified Badge */}
-                      {property.verified && (
-                        <div className="absolute top-3 right-3">
-                          <div className="bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300 px-2 py-1 rounded-full text-xs font-medium flex items-center">
-                            <ShieldCheckIcon className="h-3 w-3 mr-1" />
-                            Verified
-                          </div>
-                        </div>
-                      )}
-                      
-                      {/* Wishlist Button */}
-                      <motion.button
-                        className={`wishlist-btn absolute bottom-3 right-3 p-2 rounded-full backdrop-blur-sm transition-all duration-300 ${
-                          wishlist.includes(property.id)
-                            ? 'bg-red-500 text-white'
-                            : 'bg-white/80 text-gray-600 hover:bg-white hover:text-red-500'
-                        }`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          toggleWishlist(property.id);
-                        }}
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
-                      >
-                        {wishlist.includes(property.id) ? (
-                          <HeartSolidIcon className="h-5 w-5" />
-                        ) : (
-                          <HeartIcon className="h-5 w-5" />
-                        )}
-                      </motion.button>
-                    </div>
-                    
-                    {/* Property Details */}
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between">
-                        <h3 className="font-semibold text-lg text-gray-900 dark:text-gray-100 line-clamp-2">
-                          {property.title}
-                        </h3>
-                      </div>
-                      
-                      <div className="flex items-center text-gray-600 dark:text-gray-400 text-sm">
-                        <MapPinIcon className="h-4 w-4 mr-1 text-primary-500" />
-                        {property.location}
-                      </div>
-                      
-                      {/* Amenities */}
-                      <div className="flex flex-wrap gap-1">
-                        {property.amenities.slice(0, 3).map((amenity, idx) => (
-                          <span key={idx} className="text-xs bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-2 py-1 rounded">
-                            {amenity}
-                          </span>
-                        ))}
-                        {property.amenities.length > 3 && (
-                          <span className="text-xs text-gray-500 dark:text-gray-400">+{property.amenities.length - 3} more</span>
-                        )}
-                      </div>
-                      
-                       {/* Price */}
-                       <div className="flex justify-start">
-                         <div className="text-left">
-                           <div className="text-2xl font-bold text-primary-600 dark:text-primary-400">
-                             ₹{property.price.toLocaleString()}
-                           </div>
-                           <div className="text-xs text-gray-500 dark:text-gray-400">per month</div>
-                         </div>
-                       </div>
-                      
-                      {/* Action Buttons */}
-                      <div className="flex gap-2 pt-2">
-                        <Link to={`/property/${property.id}`} className="flex-1">
-                          <motion.button 
-                            className="btn btn-primary w-full text-sm"
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
-                          >
-                            <EyeIcon className="h-4 w-4 mr-1" />
-                            View Details
-                          </motion.button>
-                        </Link>
-                        
-                        <motion.button 
-                          className="btn btn-outline text-sm px-3"
-                          whileHover={{ scale: 1.02 }}
-                          whileTap={{ scale: 0.98 }}
-                        >
-                          <PhoneIcon className="h-4 w-4" />
-                        </motion.button>
-                      </div>
-                    </div>
-                  </motion.div>
+                  />
                 ))}
               </div>
             </motion.div>

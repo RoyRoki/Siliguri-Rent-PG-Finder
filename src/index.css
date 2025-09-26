@@ -136,11 +136,11 @@
   }
   
   .input-glass {
-    @apply backdrop-blur-md bg-white/80 border-white/20 shadow-glass;
+    @apply backdrop-blur-md bg-white/80 border border-white/20 shadow-glass rounded-xl px-4 py-3 text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all duration-200;
   }
   
   .dark .input-glass {
-    @apply bg-gray-800/80 border-gray-600/20;
+    @apply bg-gray-800/80 border border-gray-600/20 text-gray-100 placeholder-gray-400 focus:border-primary-400 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500/20 transition-all duration-200;
   }
   
   /* Enhanced Card Styles */
@@ -407,37 +407,86 @@
   @apply focus:ring-offset-gray-900;
 }
 
-/* Modern Dropdown Styles */
-select {
+/* Enhanced shadow utilities */
+.shadow-soft {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.shadow-soft-dark {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+}
+
+.shadow-glass {
+  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+}
+
+/* Line clamp utility */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Enhanced backdrop blur */
+.backdrop-blur-sm {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.backdrop-blur-md {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.backdrop-blur-xl {
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+/* Modern Dropdown Styles - Scoped to specific components */
+.input-glass select,
+.homepage-search select {
   background-image: none;
   font-weight: 500;
   letter-spacing: 0.025em;
+  line-height: 1.5;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-radius: 0.75rem;
 }
 
-select:focus {
+.input-glass select:focus,
+.homepage-search select:focus {
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1), 0 0 0 1px rgba(59, 130, 246, 0.5);
   transform: translateY(-1px);
+  outline: none;
+  border-color: #3b82f6;
 }
 
-select:hover {
+.input-glass select:hover,
+.homepage-search select:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   border-color: #d1d5db;
 }
 
-.dark select:hover {
+.dark .input-glass select:hover,
+.dark .homepage-search select:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   border-color: #6b7280;
 }
 
 /* Dropdown arrow animation */
-select:focus + div svg {
+.input-glass select:focus + div svg,
+.homepage-search select:focus + div svg {
   transform: rotate(180deg);
   transition: transform 0.2s ease-in-out;
 }
 
 /* Custom option styling */
-select option {
+.input-glass select option,
+.homepage-search select option {
   padding: 12px 16px;
   background-color: white;
   color: #374151;
@@ -445,20 +494,24 @@ select option {
   border-radius: 8px;
 }
 
-.dark select option {
+.dark .input-glass select option,
+.dark .homepage-search select option {
   background-color: #1f2937;
   color: #f9fafb;
 }
 
-select option:hover {
+.input-glass select option:hover,
+.homepage-search select option:hover {
   background-color: #f3f4f6;
 }
 
-.dark select option:hover {
+.dark .input-glass select option:hover,
+.dark .homepage-search select option:hover {
   background-color: #374151;
 }
 
-select option:checked {
+.input-glass select option:checked,
+.homepage-search select option:checked {
   background-color: #3b82f6;
   color: white;
 }
@@ -482,20 +535,6 @@ select option:checked {
   border-right: 4px solid transparent;
   border-top: 4px solid #6b7280;
   pointer-events: none;
-}
-
-/* Improved focus states */
-select:focus {
-  outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1), 0 0 0 1px rgba(59, 130, 246, 0.5);
-}
-
-/* Better spacing for dropdown text */
-select {
-  line-height: 1.5;
-  padding-top: 0.75rem;
-  padding-bottom: 0.75rem;
 }
 
 /* Custom scrollbar for dropdown options */
@@ -596,6 +635,40 @@ select {
   50% {
     transform: translateY(-5px);
   }
+}
+
+/* Enhanced Property Card Styles */
+.property-card-enhanced {
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.property-card-enhanced::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.05) 0%, rgba(147, 51, 234, 0.05) 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.property-card-enhanced:hover::before {
+  opacity: 1;
+}
+
+.property-card-enhanced:hover {
+  transform: translateY(-8px) scale(1.02);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+
+.property-card-enhanced:hover .property-image {
+  transform: scale(1.1);
 }
 
 /* Property Card Animations */
