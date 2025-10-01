@@ -13,12 +13,16 @@ import {
   VideoCameraIcon,
   XMarkIcon
 } from '@heroicons/react/24/outline';
-import { rentService } from '../../services/propertyService';
+import { adminDualService, dualRentService, fallbackAdminService } from '../../services/dualCollectionService';
+import { useAdminDualProperties } from '../../hooks/useAdminDualProperties';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import Input from '../../components/ui/Input';
+import CloudinaryUpload from '../../components/ui/CloudinaryUpload';
+import CloudinaryMediaPreview from '../../components/ui/CloudinaryMediaPreview';
 import Modal from '../../components/ui/Modal';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
+import ConfirmationModal from '../../components/ui/ConfirmationModal';
 import NotificationContainer from '../../components/ui/NotificationContainer';
 import { useNotification } from '../../contexts/AppContext';
 
@@ -60,7 +64,10 @@ const RentManagement = () => {
     media: []
   });
   const [uploadingFiles, setUploadingFiles] = useState(false);
-  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [selectedMedia, setSelectedMedia] = useState([]);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [propertyToDelete, setPropertyToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const { showNotification, removeNotification, clearAllNotifications } = useNotification();
 
   // Siliguri sub-locations
@@ -87,14 +94,28 @@ const RentManagement = () => {
     loadProperties();
   }, []);
 
+  // No cleanup needed for Cloudinary URLs as they're external
+
   const loadProperties = async () => {
     try {
       setLoading(true);
-      const data = await rentService.getAll(filters);
+      
+      let data;
+      try {
+        // Try dual collection method first
+        data = await adminDualService.getAllRentWithOwners(filters);
+        console.log('Loaded rent properties using dual collection method');
+      } catch (dualError) {
+        console.warn('Dual collection method failed, trying fallback:', dualError.message);
+        // Fallback to existing data structure
+        data = await fallbackAdminService.getAllRents(filters);
+        console.log('Loaded rent properties using fallback method');
+      }
+      
       setProperties(data);
     } catch (error) {
       console.error('Error loading properties:', error);
-      showNotification('Failed to load properties', 'error');
+      showNotification(`Failed to load properties: ${error.message}`, 'error');
     } finally {
       setLoading(false);
     }
@@ -160,14 +181,14 @@ const RentManagement = () => {
       });
     }
     
-    setSelectedFiles([]);
+    setSelectedMedia([]);
     setShowModal(true);
   };
 
   const closeModal = () => {
     setShowModal(false);
     setSelectedProperty(null);
-    setSelectedFiles([]);
+    setSelectedMedia([]);
   };
 
   const handleInputChange = (e) => {
@@ -187,13 +208,12 @@ const RentManagement = () => {
     }));
   };
 
-  const handleFileSelect = (e) => {
-    const files = Array.from(e.target.files);
-    setSelectedFiles(prev => [...prev, ...files]);
+  const handleMediaChange = (mediaArray) => {
+    setSelectedMedia(mediaArray);
   };
 
-  const removeFile = (index) => {
-    setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+  const removeMedia = (index) => {
+    setSelectedMedia(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e) => {
@@ -203,11 +223,19 @@ const RentManagement = () => {
       setUploadingFiles(true);
       
       if (modalMode === 'add') {
-        await rentService.add(formData, selectedFiles);
+        await dualRentService.add(formData, selectedMedia);
         showNotification('Property added successfully', 'success');
       } else {
-        await rentService.update(selectedProperty.id, formData, selectedFiles);
-        showNotification('Property updated successfully', 'success');
+        try {
+          await adminDualService.updateRentWithOwner(selectedProperty.id, formData, selectedMedia);
+          console.log('Updated rent property using dual collection method');
+          showNotification('Property updated successfully', 'success');
+        } catch (dualError) {
+          console.warn('Dual collection update failed, using fallback:', dualError.message);
+          await fallbackAdminService.updateRent(selectedProperty.id, formData, selectedMedia);
+          console.log('Updated rent property using fallback method');
+          showNotification('Property updated successfully', 'success');
+        }
       }
       
       closeModal();
@@ -221,17 +249,44 @@ const RentManagement = () => {
     }
   };
 
-  const handleDelete = async (property) => {
-    if (window.confirm('Are you sure you want to delete this property?')) {
+  // Handle delete property - show confirmation modal
+  const handleDelete = (property) => {
+    setPropertyToDelete(property);
+    setShowDeleteModal(true);
+  };
+
+  // Confirm delete property
+  const confirmDelete = async () => {
+    if (!propertyToDelete) return;
+
+    try {
+      setIsDeleting(true);
       try {
-        await rentService.delete(property.id);
+        await adminDualService.deleteRentWithOwner(propertyToDelete.id);
+        console.log('Deleted rent property using dual collection method');
         showNotification('Property deleted successfully', 'success');
-        loadProperties();
-      } catch (error) {
-        console.error('Error deleting property:', error);
-        showNotification('Failed to delete property', 'error');
+      } catch (dualError) {
+        console.warn('Dual collection delete failed, using fallback:', dualError.message);
+        await fallbackAdminService.deleteRent(propertyToDelete.id);
+        console.log('Deleted rent property using fallback method');
+        showNotification('Property deleted successfully', 'success');
       }
+      loadProperties();
+      setShowDeleteModal(false);
+      setPropertyToDelete(null);
+    } catch (error) {
+      console.error('Error deleting property:', error);
+      showNotification('Failed to delete property', 'error');
+    } finally {
+      setIsDeleting(false);
     }
+  };
+
+  // Cancel delete
+  const cancelDelete = () => {
+    setShowDeleteModal(false);
+    setPropertyToDelete(null);
+    setIsDeleting(false);
   };
 
   const filteredProperties = properties.filter(property => {
@@ -847,42 +902,13 @@ const RentManagement = () => {
             <div className="space-y-4">
               <h3 className="text-lg font-medium text-gray-900">Photos & Videos</h3>
               
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Upload Files
-                </label>
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*,video/*"
-                  onChange={handleFileSelect}
-                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100"
-                />
-              </div>
-
-              {selectedFiles.length > 0 && (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  {selectedFiles.map((file, index) => (
-                    <div key={index} className="relative">
-                      <div className="aspect-square bg-gray-100 rounded-lg flex items-center justify-center">
-                        {file.type.startsWith('image/') ? (
-                          <CameraIcon className="h-8 w-8 text-gray-400" />
-                        ) : (
-                          <VideoCameraIcon className="h-8 w-8 text-gray-400" />
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeFile(index)}
-                        className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
-                      >
-                        <XMarkIcon className="h-4 w-4" />
-                      </button>
-                      <p className="text-xs text-gray-500 mt-1 truncate">{file.name}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <CloudinaryUpload
+                onUpload={handleMediaChange}
+                maxFiles={10}
+                acceptedTypes={['image/*', 'video/*']}
+                folder="rent-pg-media"
+                existingMedia={formData.media || []}
+              />
             </div>
           )}
 
@@ -923,6 +949,19 @@ const RentManagement = () => {
           </div>
         </form>
       </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showDeleteModal}
+        onClose={cancelDelete}
+        onConfirm={confirmDelete}
+        title="Delete Property"
+        message={propertyToDelete ? `Are you sure you want to permanently delete this property at "${propertyToDelete.location}"? This action cannot be undone.` : ''}
+        confirmText="Delete Permanently"
+        cancelText="Cancel"
+        type="danger"
+        isLoading={isDeleting}
+      />
     </div>
   );
 };

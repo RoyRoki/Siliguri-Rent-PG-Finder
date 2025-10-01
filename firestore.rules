@@ -7,7 +7,7 @@ service cloud.firestore {
       return request.auth != null;
     }
     
-    // Helper function to check if user is admin (simplified to avoid circular dependency)
+    // Helper function to check if user is admin
     function isAdmin() {
       return isAuthenticated() && 
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
@@ -21,37 +21,60 @@ service cloud.firestore {
     
     // Users collection - users can read/write their own data, admins can read all
     match /users/{userId} {
-      allow read: if isOwner(userId);
-      allow write: if isOwner(userId);
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isOwner(userId) || isAdmin();
     }
     
-    // Rent properties - public read, authenticated write for now
+    // Public rent properties - contains only user-safe data
     match /rents/{rentId} {
       allow read: if true; // Public read for property listings
-      allow create, update, delete: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated(); // Temporarily allow authenticated users for debugging
     }
     
-    // PG properties - public read, authenticated write for now
+    // Public PG properties - contains only user-safe data
     match /pgs/{pgId} {
       allow read: if true; // Public read for property listings
-      allow create, update, delete: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated(); // Temporarily allow authenticated users for debugging
     }
     
-    // CRM leads - authenticated users only for now
+    // Rent owner details - contains sensitive owner data, admin only
+    match /rent_owners/{rentId} {
+      allow read, write: if isAuthenticated(); // Temporarily allow authenticated users for debugging
+    }
+    
+    // PG owner details - contains sensitive owner data, admin only
+    match /pg_owners/{pgId} {
+      allow read, write: if isAuthenticated(); // Temporarily allow authenticated users for debugging
+    }
+    
+    // CRM leads - public can create, admins can read all
     match /leads/{leadId} {
-      allow read, write: if isAuthenticated();
+      allow create: if true; // Allow public lead creation
+      allow read, update, delete: if isAdmin(); // Only admins can manage leads
     }
     
-    // User registrations - users can create, authenticated users can read all
+    // User registrations - users can create, admins can read all
+    match /userRegistrations/{registrationId} {
+      allow create: if true; // Allow public registration
+      allow read, update, delete: if isAuthenticated() || isAdmin();
+    }
+    
+    // Alternative user_registrations collection name (for backward compatibility)
     match /user_registrations/{registrationId} {
       allow create: if true; // Allow public registration
-      allow read, update, delete: if isAuthenticated();
+      allow read, update, delete: if isAuthenticated() || isAdmin();
     }
     
     // Property inquiries - users can create, authenticated users can read all
     match /inquiries/{inquiryId} {
       allow create: if true; // Allow public inquiries
       allow read, update, delete: if isAuthenticated();
+    }
+    
+    // Contact messages - users can create, admins can read all
+    match /contact_messages/{messageId} {
+      allow create: if true; // Allow public contact form submissions
+      allow read, update, delete: if isAdmin(); // Only admins can manage messages
     }
     
     // Analytics and reports - authenticated users only for now

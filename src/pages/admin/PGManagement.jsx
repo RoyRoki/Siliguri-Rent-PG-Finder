@@ -1,16 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { pgService } from '../../services/propertyService';
+import { adminDualService, dualPGService, fallbackAdminService } from '../../services/dualCollectionService';
+import { useAdminDualProperties } from '../../hooks/useAdminDualProperties';
+import { useAuth } from '../../contexts/AuthContext';
 import { PG_TYPES, formatPrice, getSharingText, getToiletSharingText } from '../../utils/pgValidation';
 import { storage } from '../../config/firebase';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import Modal from '../../components/ui/Modal';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
+import ConfirmationModal from '../../components/ui/ConfirmationModal';
+import CloudinaryUpload from '../../components/ui/CloudinaryUpload';
+import CloudinaryMediaPreview from '../../components/ui/CloudinaryMediaPreview';
 import PGForm from './components/PGForm';
 import PGMealPlanForm from './components/PGMealPlanForm';
 import PGDetailsModal from './components/PGDetailsModal';
 
 const PGManagement = () => {
+  const { currentUser, userData, isAdmin } = useAuth();
   const [pgs, setPgs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -19,6 +25,9 @@ const PGManagement = () => {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [editingPG, setEditingPG] = useState(null);
   const [selectedPG, setSelectedPG] = useState(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [pgToDelete, setPgToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [filters, setFilters] = useState({
     pgType: '',
     location: '',
@@ -37,47 +46,24 @@ const PGManagement = () => {
     });
   };
 
-  // Function to clean up duplicates (for debugging)
-  const cleanupDuplicates = async () => {
-    try {
-      console.log('🧹 Starting duplicate cleanup...');
-      const data = await pgService.getAll({});
-      
-      // Find duplicates
-      const seen = new Set();
-      const duplicates = [];
-      const unique = [];
-      
-      data.forEach(pg => {
-        if (seen.has(pg.id)) {
-          duplicates.push(pg);
-        } else {
-          seen.add(pg.id);
-          unique.push(pg);
-        }
-      });
-      
-      console.log(`Found ${duplicates.length} duplicate entries`);
-      console.log('Duplicates:', duplicates.map(pg => `${pg.id} - ${pg.title}`));
-      
-      // Note: In a real cleanup, you would delete the duplicates here
-      // For now, just log them
-      if (duplicates.length > 0) {
-        console.warn('⚠️ Duplicate entries found. Consider cleaning up the database.');
-      }
-      
-      return { unique, duplicates };
-    } catch (error) {
-      console.error('Error during cleanup:', error);
-    }
-  };
 
   // Load PG properties
   const loadPGs = async () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await pgService.getAll(filters);
+      
+      let data;
+      try {
+        // Try dual collection method first
+        data = await adminDualService.getAllPGWithOwners(filters);
+        console.log('Loaded PGs using dual collection method');
+      } catch (dualError) {
+        console.warn('Dual collection method failed, trying fallback:', dualError.message);
+        // Fallback to existing data structure
+        data = await fallbackAdminService.getAllPGs(filters);
+        console.log('Loaded PGs using fallback method');
+      }
       
       // Ensure unique PGs and log for debugging
       const uniquePGs = data.reduce((unique, pg) => {
@@ -94,10 +80,15 @@ const PGManagement = () => {
         console.warn(`Removed ${data.length - uniquePGs.length} duplicate entries`);
       }
       logPGData(uniquePGs, 'Loaded PGs');
+      
+      // Debug: Log all PG IDs for debugging
+      console.log('🔍 [DEBUG] All PG IDs in database:', uniquePGs.map(pg => pg.id));
+      console.log('🔍 [DEBUG] All PG titles in database:', uniquePGs.map(pg => pg.title));
+      
       setPgs(uniquePGs);
     } catch (err) {
       console.error('Error loading PGs:', err);
-      setError('Failed to load PG properties');
+      setError(`Failed to load PG properties: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -130,41 +121,100 @@ const PGManagement = () => {
     setShowDetailsModal(true);
   };
 
-  // Handle delete PG
-  const handleDeletePG = async (pg) => {
-    if (window.confirm(`Are you sure you want to delete "${pg.title}"?`)) {
-      try {
-        console.log(`Attempting to delete PG: ${pg.id} - ${pg.title}`);
-        
-        // Try to delete directly - if it fails, just refresh the list
-        try {
-          await pgService.delete(pg.id);
-          console.log(`Successfully deleted PG: ${pg.id}`);
-          await loadPGs();
-        } catch (deleteError) {
-          console.warn(`Delete failed for ${pg.id}:`, deleteError.message);
-          
-          // If it's a "not found" error, just refresh the list
-          if (deleteError.message.includes('not found') || 
-              deleteError.message.includes('No document to update')) {
-            console.log('Property not found, refreshing list to remove from UI');
-            await loadPGs();
-          } else {
-            // For other errors, show error message
-            throw deleteError;
-          }
-        }
-      } catch (err) {
-        console.error('Error deleting PG:', err);
-        setError(`Failed to delete PG property: ${err.message}`);
+  // Handle delete PG - show confirmation modal
+  const handleDeletePG = (pg) => {
+    setPgToDelete(pg);
+    setShowDeleteModal(true);
+  };
+
+  // Confirm delete PG
+  const confirmDeletePG = async () => {
+    if (!pgToDelete) return;
+
+    try {
+      setIsDeleting(true);
+      console.log(`Attempting to delete PG: ${pgToDelete.id} - ${pgToDelete.title}`);
+      
+      // Debug authentication state
+      console.log('🔍 [DEBUG] Authentication state:', {
+        currentUser: currentUser ? {
+          uid: currentUser.uid,
+          email: currentUser.email,
+          displayName: currentUser.displayName
+        } : null,
+        userData: userData ? {
+          role: userData.role,
+          name: userData.name
+        } : null,
+        isAdmin: isAdmin(),
+        isAuthenticated: !!currentUser
+      });
+      
+      // Check if the property actually exists in our current list
+      const existingPG = pgs.find(pg => pg.id === pgToDelete.id);
+      if (!existingPG) {
+        console.warn(`PG ${pgToDelete.id} not found in current list, refreshing...`);
+        await loadPGs();
+        setShowDeleteModal(false);
+        setPgToDelete(null);
+        return;
       }
+      
+      // Try to delete directly - if it fails, just refresh the list
+      try {
+        try {
+          await adminDualService.deletePGWithOwner(pgToDelete.id);
+          console.log(`Successfully deleted PG using dual collection method: ${pgToDelete.id}`);
+        } catch (dualError) {
+          console.warn('Dual collection delete failed, using fallback:', dualError.message);
+          await fallbackAdminService.deletePG(pgToDelete.id);
+          console.log(`Successfully deleted PG using fallback method: ${pgToDelete.id}`);
+        }
+        await loadPGs();
+        setShowDeleteModal(false);
+        setPgToDelete(null);
+      } catch (deleteError) {
+        console.warn(`Delete failed for ${pgToDelete.id}:`, deleteError.message);
+        
+        // If it's a "not found" error, just refresh the list
+        if (deleteError.message.includes('not found') || 
+            deleteError.message.includes('No document to update')) {
+          console.log('Property not found, refreshing list to remove from UI');
+          await loadPGs();
+          setShowDeleteModal(false);
+          setPgToDelete(null);
+        } else {
+          // For other errors, show error message
+          throw deleteError;
+        }
+      }
+    } catch (err) {
+      console.error('Error deleting PG:', err);
+      setError(`Failed to delete PG property: ${err.message}`);
+    } finally {
+      setIsDeleting(false);
     }
+  };
+
+  // Cancel delete
+  const cancelDelete = () => {
+    setShowDeleteModal(false);
+    setPgToDelete(null);
+    setIsDeleting(false);
   };
 
   // Handle toggle active status
   const handleToggleActive = async (pg) => {
     try {
-      await pgService.toggleActive(pg.id);
+      const updatedData = { ...pg, isActive: !pg.isActive };
+      try {
+        await adminDualService.updatePGWithOwner(pg.id, updatedData);
+        console.log('Toggled PG status using dual collection method');
+      } catch (dualError) {
+        console.warn('Dual collection toggle failed, using fallback:', dualError.message);
+        await fallbackAdminService.updatePG(pg.id, updatedData);
+        console.log('Toggled PG status using fallback method');
+      }
       await loadPGs();
     } catch (err) {
       console.error('Error toggling PG status:', err);
@@ -175,19 +225,29 @@ const PGManagement = () => {
   // Handle form submission
   const handleFormSubmit = async (formData) => {
     try {
-      // Separate files from form data
-      const files = formData.media?.filter(item => item.isNew && item.file) || [];
-      const mediaData = formData.media?.filter(item => !item.isNew) || [];
-      
+      // Use the media array directly - the service will handle new vs existing files
       const submitData = {
-        ...formData,
-        media: mediaData
+        ...formData
       };
 
       if (editingPG) {
-        await pgService.update(editingPG.id, submitData, files);
+        try {
+          await adminDualService.updatePGWithOwner(editingPG.id, submitData, submitData.media || []);
+          console.log('Updated PG using dual collection method');
+        } catch (dualError) {
+          console.warn('Dual collection update failed, using fallback:', dualError.message);
+          await fallbackAdminService.updatePG(editingPG.id, submitData, submitData.media || []);
+          console.log('Updated PG using fallback method');
+        }
       } else {
-        await pgService.add(submitData, files);
+        try {
+          await adminDualService.addPGWithOwner(submitData, submitData.media || []);
+          console.log('Created PG using dual collection method');
+        } catch (dualError) {
+          console.warn('Dual collection create failed, using fallback:', dualError.message);
+          await fallbackAdminService.addPG(submitData, submitData.media || []);
+          console.log('Created PG using fallback method');
+        }
       }
       
       setShowForm(false);
@@ -203,7 +263,14 @@ const PGManagement = () => {
   const handleMealPlanSubmit = async (mealPlanData) => {
     try {
       if (editingPG) {
-        await pgService.update(editingPG.id, { mealPlan: mealPlanData });
+        try {
+          await adminDualService.updatePGWithOwner(editingPG.id, { mealPlan: mealPlanData });
+          console.log('Updated meal plan using dual collection method');
+        } catch (dualError) {
+          console.warn('Dual collection meal plan update failed, using fallback:', dualError.message);
+          await fallbackAdminService.updatePG(editingPG.id, { mealPlan: mealPlanData });
+          console.log('Updated meal plan using fallback method');
+        }
         setShowMealPlanForm(false);
         await loadPGs();
       }
@@ -250,9 +317,6 @@ const PGManagement = () => {
         <div className="flex gap-3">
           <Button onClick={handleAddPG} variant="primary">
             Add New PG
-          </Button>
-          <Button onClick={cleanupDuplicates} variant="outline" size="sm">
-            🧹 Check Duplicates
           </Button>
         </div>
       </div>
@@ -387,101 +451,132 @@ const PGManagement = () => {
         </div>
       )}
 
-      {/* PG List */}
+      {/* PG List - Table Format */}
       {!loading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredPGs.map((pg, index) => (
-            <div key={`${pg.id}-${index}`} className="card hover:shadow-lg transition-shadow">
-              {/* PG Image */}
-              <div className="aspect-w-16 aspect-h-9 mb-4">
-                {pg.media && pg.media.length > 0 ? (
-                  <img
-                    src={pg.media[0].url || pg.media[0]}
-                    alt={pg.title}
-                    className="w-full h-48 object-cover rounded-t-lg"
-                  />
-                ) : (
-                  <div className="w-full h-48 bg-gray-200 flex items-center justify-center rounded-t-lg">
-                    <span className="text-gray-500">No Image</span>
-                  </div>
-                )}
-              </div>
-
-              {/* PG Info */}
-              <div className="p-4">
-                <div className="flex items-start justify-between mb-2">
-                  <h3 className="text-lg font-semibold text-gray-900 line-clamp-1">
-                    {pg.title}
-                  </h3>
-                  <Badge 
-                    variant={pg.isActive ? 'success' : 'secondary'}
-                    className="ml-2"
-                  >
-                    {pg.isActive ? 'Active' : 'Inactive'}
-                  </Badge>
-                </div>
-
-                <div className="space-y-2 mb-4">
-                  <div className="flex items-center text-sm text-gray-600">
-                    <span className="font-medium">Location:</span>
-                    <span className="ml-2">{pg.location}, {pg.subLocation}</span>
-                  </div>
-                  <div className="flex items-center text-sm text-gray-600">
-                    <span className="font-medium">Type:</span>
-                    <span className="ml-2 capitalize">{pg.pgType}</span>
-                  </div>
-                  <div className="flex items-center text-sm text-gray-600">
-                    <span className="font-medium">Price Range:</span>
-                    <span className="ml-2">
-                      {formatPrice(pg.minPrice)} - {formatPrice(pg.maxPrice)}
-                    </span>
-                  </div>
-                  <div className="flex items-center text-sm text-gray-600">
-                    <span className="font-medium">Rooms:</span>
-                    <span className="ml-2">{pg.roomOptions?.length || 0} options</span>
-                  </div>
-                  <div className="flex items-center text-sm text-gray-600">
-                    <span className="font-medium">Owner:</span>
-                    <span className="ml-2">{pg.ownerName}</span>
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex gap-2">
-                  <Button
-                    onClick={() => handleViewPG(pg)}
-                    variant="outline"
-                    size="sm"
-                    className="flex-1"
-                  >
-                    View
-                  </Button>
-                  <Button
-                    onClick={() => handleEditPG(pg)}
-                    variant="outline"
-                    size="sm"
-                    className="flex-1"
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    onClick={() => handleToggleActive(pg)}
-                    variant={pg.isActive ? 'warning' : 'success'}
-                    size="sm"
-                  >
-                    {pg.isActive ? 'Deactivate' : 'Activate'}
-                  </Button>
-                  <Button
-                    onClick={() => handleDeletePG(pg)}
-                    variant="danger"
-                    size="sm"
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Property
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Location
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Type
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Price Range
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Rooms
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Owner
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredPGs.map((pg, index) => (
+                  <tr key={`${pg.id}-${index}`} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center">
+                        <div className="flex-shrink-0 h-12 w-12">
+                          {pg.media && pg.media.length > 0 ? (
+                            <img
+                              className="h-12 w-12 rounded-lg object-cover"
+                              src={pg.media[0].url || pg.media[0]}
+                              alt={pg.title}
+                            />
+                          ) : (
+                            <div className="h-12 w-12 bg-gray-200 rounded-lg flex items-center justify-center">
+                              <span className="text-gray-400 text-xs">No Image</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="ml-4">
+                          <div className="text-sm font-medium text-gray-900 line-clamp-1 max-w-xs">
+                            {pg.title}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-sm text-gray-900">
+                        {pg.location}
+                        {pg.subLocation && (
+                          <div className="text-xs text-gray-500">{pg.subLocation}</div>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                        {pg.pgType ? pg.pgType.charAt(0).toUpperCase() + pg.pgType.slice(1) : 'N/A'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-sm text-gray-900">
+                        {formatPrice(pg.minPrice)} - {formatPrice(pg.maxPrice)}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {pg.roomOptions?.length || 0} options
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {pg.ownerName || 'N/A'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <Badge 
+                        variant={pg.isActive ? 'success' : 'secondary'}
+                      >
+                        {pg.isActive ? 'Active' : 'Inactive'}
+                      </Badge>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <div className="flex space-x-2">
+                        <Button
+                          onClick={() => handleViewPG(pg)}
+                          variant="outline"
+                          size="sm"
+                        >
+                          View
+                        </Button>
+                        <Button
+                          onClick={() => handleEditPG(pg)}
+                          variant="outline"
+                          size="sm"
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          onClick={() => handleToggleActive(pg)}
+                          variant={pg.isActive ? 'warning' : 'success'}
+                          size="sm"
+                        >
+                          {pg.isActive ? 'Deactivate' : 'Activate'}
+                        </Button>
+                        <Button
+                          onClick={() => handleDeletePG(pg)}
+                          variant="danger"
+                          size="sm"
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -489,19 +584,24 @@ const PGManagement = () => {
       {!loading && filteredPGs.length === 0 && (
         <div className="card">
           <div className="text-center py-12">
-            <h3 className="text-lg font-medium text-gray-900 mb-2">
-              No PG Properties Found
-            </h3>
-            <p className="text-gray-600 mb-4">
+            <div className="mx-auto h-12 w-12 text-gray-400">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
+            </div>
+            <h3 className="mt-2 text-sm font-medium text-gray-900">No PG Properties</h3>
+            <p className="mt-1 text-sm text-gray-500">
               {filters.search || filters.pgType || filters.location 
                 ? 'Try adjusting your filters or search terms.'
                 : 'Get started by adding your first PG property.'
               }
             </p>
             {!filters.search && !filters.pgType && !filters.location && (
-              <Button onClick={handleAddPG} variant="primary">
-                Add New PG
-              </Button>
+              <div className="mt-6">
+                <Button onClick={handleAddPG} variant="primary">
+                  Add New PG
+                </Button>
+              </div>
             )}
           </div>
         </div>
@@ -559,6 +659,19 @@ const PGManagement = () => {
           }}
         />
       )}
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showDeleteModal}
+        onClose={cancelDelete}
+        onConfirm={confirmDeletePG}
+        title="Delete PG Property"
+        message={pgToDelete ? `Are you sure you want to permanently delete "${pgToDelete.title}"? This action cannot be undone.` : ''}
+        confirmText="Delete Permanently"
+        cancelText="Cancel"
+        type="danger"
+        isLoading={isDeleting}
+      />
     </div>
   );
 };

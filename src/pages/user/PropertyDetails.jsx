@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
+import { useProperty } from '../../hooks/useProperties';
+import { reviewsService, brokersService } from '../../services/dataService';
+import { DEFAULT_BROKER } from '../../constants';
+import BrokerCard from '../../components/ui/BrokerCard';
 import { 
   MapPinIcon, 
   PhoneIcon, 
@@ -28,111 +32,83 @@ import { HeartIcon as HeartSolidIcon, StarIcon as StarSolidIcon } from '@heroico
 
 const PropertyDetails = () => {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [showGallery, setShowGallery] = useState(false);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [showContactForm, setShowContactForm] = useState(false);
   const [selectedTour, setSelectedTour] = useState('');
-  // const [reviews, setReviews] = useState([]);
-  // const [showAllReviews, setShowAllReviews] = useState(false);
+  const [reviews, setReviews] = useState([]);
+  const [showAllReviews, setShowAllReviews] = useState(false);
+  const [broker, setBroker] = useState(null);
+  const [brokerLoading, setBrokerLoading] = useState(false);
+  const [showBrokerCard, setShowBrokerCard] = useState(false);
 
-  // Mock property data (in real app, this would come from API)
-  const property = {
-    id: 1,
-    title: 'Spacious 2BHK Apartment in Sevoke Road',
-    location: 'Sevoke Road, Siliguri',
-    price: 8000,
-    type: 'rent',
-    images: [
-      'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80',
-      'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2058&q=80',
-      'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2080&q=80',
-      'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80',
-      'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2069&q=80'
-    ],
-    description: 'Beautiful and spacious 2BHK apartment located in the heart of Sevoke Road. This fully furnished apartment offers modern amenities and is perfect for families or working professionals. The property features excellent connectivity to major landmarks and commercial areas.',
-    amenities: [
-      { name: 'WiFi', icon: WifiIcon, included: true },
-      { name: 'Parking', icon: TruckIcon, included: true },
-      { name: 'Security', icon: ShieldCheckIcon, included: true },
-      { name: 'Furnished', icon: HomeIcon, included: true },
-      { name: 'Gym', icon: BuildingOfficeIcon, included: false },
-      { name: 'Swimming Pool', icon: BuildingOfficeIcon, included: false }
-    ],
-    specifications: {
-      bedrooms: 2,
-      bathrooms: 2,
-      area: '1200 sq ft',
-      floor: '3rd Floor',
-      facing: 'East',
-      age: '2 years',
-      furnishing: 'Fully Furnished'
-    },
-    rating: 4.5,
-    reviewCount: 28,
-    verified: true,
-    availability: 'Available Now',
-    deposit: 16000,
-    broker: {
-      name: 'Siliguri Easy Broker',
-      phone: '+91 98765 43210',
-      whatsapp: '+91 98765 43210',
-      email: 'info@siligurieasybroker.com',
-      image: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1470&q=80',
-      verified: true,
-      responseTime: '1 hour',
-      joinedDate: 'Jan 2020',
-      rating: 4.8,
-      propertiesListed: 150
-    },
-    nearbyPlaces: [
-      { name: 'Siliguri Junction', distance: '2.5 km', type: 'Railway Station' },
-      { name: 'Cosmos Mall', distance: '1.2 km', type: 'Shopping' },
-      { name: 'North Bengal Medical College', distance: '3.8 km', type: 'Hospital' },
-      { name: 'Kanchenjunga Stadium', distance: '1.8 km', type: 'Recreation' },
-    ]
-  };
+  // Get property type from URL query parameter, default to 'rent'
+  const propertyType = searchParams.get('type') || 'rent';
+  
+  // Use the useProperty hook to fetch property data
+  const { property, loading: propertyLoading, error: propertyError } = useProperty(id, propertyType);
 
-  const mockReviews = [
-    {
-      id: 1,
-      user: 'Priya Sharma',
-      avatar: 'https://images.unsplash.com/photo-1494790108755-2616b612b5bc?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1587&q=80',
-      rating: 5,
-      date: '2 weeks ago',
-      comment: 'Excellent property with great amenities. The owner is very responsive and the location is perfect for my office commute. Highly recommended!'
-    },
-    {
-      id: 2,
-      user: 'Amit Das',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1587&q=80',
-      rating: 4,
-      date: '1 month ago',
-      comment: 'Good property overall. The apartment is well-maintained and spacious. Only minor issue is parking can be tight during peak hours.'
-    },
-    {
-      id: 3,
-      user: 'Sneha Roy',
-      avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1470&q=80',
-      rating: 5,
-      date: '2 months ago',
-      comment: 'Beautiful apartment with modern fixtures. The neighborhood is safe and well-connected. Perfect for families!'
+  // Debug: Log property data for PG properties
+  useEffect(() => {
+    if (property && propertyType === 'pg') {
+      console.log('🔍 [DEBUG] PG Property Data:', property);
+      console.log('🔍 [DEBUG] Room Options:', property.roomOptions);
+      console.log('🔍 [DEBUG] Meal Plan:', property.mealPlan);
+      console.log('🔍 [DEBUG] PG Type:', property.pgType);
+      console.log('🔍 [DEBUG] Media:', property.media);
     }
-  ];
+  }, [property, propertyType]);
+
+  // Load reviews and broker data
+  useEffect(() => {
+    const loadReviews = async () => {
+      if (property && id) {
+        try {
+          const reviewsData = await reviewsService.getByPropertyId(id, propertyType);
+          setReviews(reviewsData);
+        } catch (error) {
+          console.error('Error loading reviews:', error);
+        }
+      }
+    };
+
+    const loadBroker = async () => {
+      if (property) {
+        try {
+          setBrokerLoading(true);
+          // For users, always use default broker data
+          // Admin can see actual broker data if needed
+          setBroker(DEFAULT_BROKER);
+        } catch (error) {
+          console.error('Error loading broker:', error);
+          // Fallback to default broker
+          setBroker(DEFAULT_BROKER);
+        } finally {
+          setBrokerLoading(false);
+        }
+      }
+    };
+
+    loadReviews();
+    loadBroker();
+  }, [property, id, propertyType]);
 
   useEffect(() => {
-    // setReviews(mockReviews);
     // Check if property is wishlisted
     const wishlist = JSON.parse(localStorage.getItem('wishlist') || '[]');
     setIsWishlisted(wishlist.includes(parseInt(id)));
   }, [id]);
 
   const nextImage = () => {
-    setCurrentImageIndex((prev) => (prev + 1) % property.images.length);
+    const images = property.media || property.images || [];
+    setCurrentImageIndex((prev) => (prev + 1) % images.length);
   };
 
   const prevImage = () => {
-    setCurrentImageIndex((prev) => (prev - 1 + property.images.length) % property.images.length);
+    const images = property.media || property.images || [];
+    setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
   };
 
   const toggleWishlist = () => {
@@ -169,6 +145,118 @@ const PropertyDetails = () => {
     }
   };
 
+  // Show loading state
+  if (propertyLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+        <div className="bg-white dark:bg-gray-800 shadow-soft dark:shadow-soft-dark">
+          <div className="container-custom">
+            <div className="py-4">
+              <Link 
+                to="/" 
+                className="inline-flex items-center text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+              >
+                <ArrowLeftIcon className="h-5 w-5 mr-2" />
+                Back to Search
+              </Link>
+            </div>
+          </div>
+        </div>
+        <div className="container-custom py-8">
+          <div className="animate-pulse">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              <div className="lg:col-span-2 space-y-8">
+                <div className="bg-gray-200 dark:bg-gray-700 rounded-2xl h-96"></div>
+                <div className="bg-gray-200 dark:bg-gray-700 rounded-xl h-64"></div>
+                <div className="bg-gray-200 dark:bg-gray-700 rounded-xl h-48"></div>
+              </div>
+              <div className="space-y-6">
+                <div className="bg-gray-200 dark:bg-gray-700 rounded-xl h-64"></div>
+                <div className="bg-gray-200 dark:bg-gray-700 rounded-xl h-32"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state
+  if (propertyError) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+        <div className="bg-white dark:bg-gray-800 shadow-soft dark:shadow-soft-dark">
+          <div className="container-custom">
+            <div className="py-4">
+              <Link 
+                to="/" 
+                className="inline-flex items-center text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+              >
+                <ArrowLeftIcon className="h-5 w-5 mr-2" />
+                Back to Search
+              </Link>
+            </div>
+          </div>
+        </div>
+        <div className="container-custom py-20">
+          <div className="text-center">
+            <div className="text-6xl mb-4">⚠️</div>
+            <h3 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+              Property Not Found
+            </h3>
+            <p className="text-lg text-gray-600 dark:text-gray-400 mb-8">
+              {propertyError}
+            </p>
+            <Link
+              to="/"
+              className="btn btn-primary"
+            >
+              Back to Search
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show not found if no property
+  if (!property) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+        <div className="bg-white dark:bg-gray-800 shadow-soft dark:shadow-soft-dark">
+          <div className="container-custom">
+            <div className="py-4">
+              <Link 
+                to="/" 
+                className="inline-flex items-center text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+              >
+                <ArrowLeftIcon className="h-5 w-5 mr-2" />
+                Back to Search
+              </Link>
+            </div>
+          </div>
+        </div>
+        <div className="container-custom py-20">
+          <div className="text-center">
+            <div className="text-6xl mb-4">🏠</div>
+            <h3 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+              Property Not Found
+            </h3>
+            <p className="text-lg text-gray-600 dark:text-gray-400 mb-8">
+              The property you're looking for doesn't exist or has been removed.
+            </p>
+            <Link
+              to="/"
+              className="btn btn-primary"
+            >
+              Back to Search
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Back Button */}
@@ -198,11 +286,21 @@ const PropertyDetails = () => {
             {/* Image Gallery */}
             <motion.div variants={itemVariants} className="relative">
               <div className="relative overflow-hidden rounded-2xl">
-                <img
-                  src={property.images[currentImageIndex]}
-                  alt={property.title}
-                  className="w-full h-96 object-cover"
-                />
+                {(() => {
+                  const images = property.media || property.images || [];
+                  const currentImage = images[currentImageIndex];
+                  return currentImage ? (
+                    <img
+                      src={typeof currentImage === 'string' ? currentImage : currentImage.url}
+                      alt={property.title}
+                      className="w-full h-96 object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-96 bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                      <span className="text-gray-400 dark:text-gray-500">No image available</span>
+                    </div>
+                  );
+                })()}
                 
                 {/* Gallery Controls */}
                 <div className="absolute inset-0 flex items-center justify-between p-4">
@@ -227,7 +325,7 @@ const PropertyDetails = () => {
 
                 {/* Image Counter */}
                 <div className="absolute bottom-4 left-4 bg-black/50 text-white px-3 py-1 rounded-full text-sm">
-                  {currentImageIndex + 1} / {property.images.length}
+                  {currentImageIndex + 1} / {(property.media || property.images || []).length}
                 </div>
 
                 {/* View All Photos Button */}
@@ -244,7 +342,7 @@ const PropertyDetails = () => {
 
               {/* Thumbnail Navigation */}
               <div className="flex gap-2 mt-4 overflow-x-auto">
-                {property.images.map((image, index) => (
+                {(property.media || property.images || []).map((image, index) => (
                   <motion.button
                     key={index}
                     className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all ${
@@ -255,7 +353,11 @@ const PropertyDetails = () => {
                     onClick={() => setCurrentImageIndex(index)}
                     whileHover={{ scale: 1.05 }}
                   >
-                    <img src={image} alt="" className="w-full h-full object-cover" />
+                    <img 
+                      src={typeof image === 'string' ? image : image.url} 
+                      alt="" 
+                      className="w-full h-full object-cover" 
+                    />
                   </motion.button>
                 ))}
               </div>
@@ -291,31 +393,10 @@ const PropertyDetails = () => {
                     {property.location}
                   </div>
                   
-                  {/* Rating */}
+                  {/* Availability */}
                   <div className="flex items-center gap-4">
-                    <div className="flex items-center">
-                      <div className="flex items-center">
-                        {[...Array(5)].map((_, i) => (
-                          <StarSolidIcon 
-                            key={i} 
-                            className={`h-5 w-5 ${
-                              i < Math.floor(property.rating) 
-                                ? 'text-yellow-400' 
-                                : 'text-gray-300 dark:text-gray-600'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <span className="ml-2 text-sm font-medium text-gray-900 dark:text-gray-100">
-                        {property.rating}
-                      </span>
-                      <span className="ml-1 text-sm text-gray-600 dark:text-gray-400">
-                        ({property.reviewCount} reviews)
-                      </span>
-                    </div>
-                    
                     <div className="text-sm text-success-600 dark:text-success-400 font-medium">
-                      {property.availability}
+                      {property.availability || (property.isActive ? 'Available' : 'Not Available')}
                     </div>
                   </div>
                 </div>
@@ -351,33 +432,88 @@ const PropertyDetails = () => {
 
               {/* Price */}
               <div className="flex items-baseline gap-2">
-                <span className="text-4xl font-bold text-primary-600 dark:text-primary-400">
-                  ₹{property.price.toLocaleString()}
-                </span>
-                <span className="text-gray-600 dark:text-gray-400">/ month</span>
-                <span className="text-sm text-gray-500 dark:text-gray-400 ml-4">
-                  + ₹{property.deposit.toLocaleString()} deposit
-                </span>
+                {property.type === 'pg' ? (
+                  <>
+                    <span className="text-4xl font-bold text-primary-600 dark:text-primary-400">
+                      ₹{property.minPrice?.toLocaleString() || property.price?.toLocaleString() || '0'}
+                    </span>
+                    {property.minPrice && property.maxPrice && property.minPrice !== property.maxPrice && (
+                      <>
+                        <span className="text-gray-600 dark:text-gray-400">-</span>
+                        <span className="text-4xl font-bold text-primary-600 dark:text-primary-400">
+                          ₹{property.maxPrice?.toLocaleString() || '0'}
+                        </span>
+                      </>
+                    )}
+                    <span className="text-gray-600 dark:text-gray-400">/ month</span>
+                    {(property.roomOptions?.[0]?.securityDeposit || property.securityDeposit) && (
+                      <span className="text-sm text-gray-500 dark:text-gray-400 ml-4">
+                        + ₹{(property.roomOptions?.[0]?.securityDeposit || property.securityDeposit)?.toLocaleString() || '0'} deposit
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className="text-4xl font-bold text-primary-600 dark:text-primary-400">
+                      ₹{property.price?.toLocaleString() || '0'}
+                    </span>
+                    <span className="text-gray-600 dark:text-gray-400">/ month</span>
+                    <span className="text-sm text-gray-500 dark:text-gray-400 ml-4">
+                      + ₹{property.deposit?.toLocaleString() || '0'} deposit
+                    </span>
+                  </>
+                )}
               </div>
 
               {/* Specifications */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-xl">
-                <div className="text-center">
-                  <div className="font-semibold text-gray-900 dark:text-gray-100">{property.specifications.bedrooms}</div>
-                  <div className="text-sm text-gray-600 dark:text-gray-400">Bedrooms</div>
-                </div>
-                <div className="text-center">
-                  <div className="font-semibold text-gray-900 dark:text-gray-100">{property.specifications.bathrooms}</div>
-                  <div className="text-sm text-gray-600 dark:text-gray-400">Bathrooms</div>
-                </div>
-                <div className="text-center">
-                  <div className="font-semibold text-gray-900 dark:text-gray-100">{property.specifications.area}</div>
-                  <div className="text-sm text-gray-600 dark:text-gray-400">Area</div>
-                </div>
-                <div className="text-center">
-                  <div className="font-semibold text-gray-900 dark:text-gray-100">{property.specifications.floor}</div>
-                  <div className="text-sm text-gray-600 dark:text-gray-400">Floor</div>
-                </div>
+                {property.type === 'pg' ? (
+                  <>
+                    <div className="text-center">
+                      <div className="font-semibold text-gray-900 dark:text-gray-100">
+                        {Array.isArray(property.roomOptions) ? property.roomOptions.length : 0}
+                      </div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400">Room Types</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="font-semibold text-gray-900 dark:text-gray-100">
+                        {property.pgType || property.type || 'PG'}
+                      </div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400">PG Type</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="font-semibold text-gray-900 dark:text-gray-100">
+                        {property.roomOptions?.[0]?.sharing || property.roomOptions?.[0]?.roomSharing || 'N/A'}
+                      </div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400">Sharing</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="font-semibold text-gray-900 dark:text-gray-100">
+                        {property.roomOptions?.[0]?.toiletSharing || property.roomOptions?.[0]?.bathroomSharing || 'N/A'}
+                      </div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400">Toilet Sharing</div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-center">
+                      <div className="font-semibold text-gray-900 dark:text-gray-100">{property.specifications?.bedrooms || 'N/A'}</div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400">Bedrooms</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="font-semibold text-gray-900 dark:text-gray-100">{property.specifications?.bathrooms || 'N/A'}</div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400">Bathrooms</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="font-semibold text-gray-900 dark:text-gray-100">{property.specifications?.area || 'N/A'}</div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400">Area</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="font-semibold text-gray-900 dark:text-gray-100">{property.specifications?.floor || 'N/A'}</div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400">Floor</div>
+                    </div>
+                  </>
+                )}
               </div>
             </motion.div>
 
@@ -394,54 +530,256 @@ const PropertyDetails = () => {
             {/* Amenities */}
             <motion.div variants={itemVariants} className="card">
               <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-6">
-                Amenities
+                {property.type === 'pg' ? 'Room Facilities' : 'Amenities'}
               </h2>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                {property.amenities.map((amenity, index) => (
-                  <motion.div
-                    key={index}
-                    className={`flex items-center p-3 rounded-xl transition-all ${
-                      amenity.included
-                        ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400'
-                        : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-500'
-                    }`}
-                    whileHover={{ scale: 1.02 }}
-                  >
-                    <amenity.icon className="h-5 w-5 mr-3" />
-                    <span className="font-medium">{amenity.name}</span>
-                    {amenity.included ? (
-                      <CheckCircleIcon className="h-4 w-4 ml-auto" />
-                    ) : (
-                      <XMarkIcon className="h-4 w-4 ml-auto" />
+                {property.type === 'pg' ? (
+                  // Show room facilities for PG
+                  <>
+                    {/* Show facilities from first room option */}
+                    {property.roomOptions?.[0]?.facilities?.map((facility, index) => (
+                      <motion.div
+                        key={index}
+                        className="flex items-center p-3 rounded-xl bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400"
+                        whileHover={{ scale: 1.02 }}
+                      >
+                        <CheckCircleIcon className="h-5 w-5 mr-3" />
+                        <span className="font-medium">{facility}</span>
+                      </motion.div>
+                    ))}
+                    {/* Show general amenities if no room facilities */}
+                    {(!property.roomOptions?.[0]?.facilities || property.roomOptions[0].facilities.length === 0) && 
+                     property.amenities?.map((amenity, index) => (
+                      <motion.div
+                        key={`amenity-${index}`}
+                        className="flex items-center p-3 rounded-xl bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400"
+                        whileHover={{ scale: 1.02 }}
+                      >
+                        <CheckCircleIcon className="h-5 w-5 mr-3" />
+                        <span className="font-medium">{amenity}</span>
+                      </motion.div>
+                    ))}
+                    {/* Show message if no facilities or amenities */}
+                    {(!property.roomOptions?.[0]?.facilities || property.roomOptions[0].facilities.length === 0) && 
+                     (!property.amenities || property.amenities.length === 0) && (
+                      <div className="col-span-full text-center text-gray-500 dark:text-gray-400 py-8">
+                        No facilities listed
+                      </div>
                     )}
-                  </motion.div>
-                ))}
+                  </>
+                ) : (
+                  // Show amenities for rent properties
+                  property.amenities?.map((amenity, index) => (
+                    <motion.div
+                      key={index}
+                      className={`flex items-center p-3 rounded-xl transition-all ${
+                        amenity.included
+                          ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-500'
+                      }`}
+                      whileHover={{ scale: 1.02 }}
+                    >
+                      <amenity.icon className="h-5 w-5 mr-3" />
+                      <span className="font-medium">{amenity.name}</span>
+                      {amenity.included ? (
+                        <CheckCircleIcon className="h-4 w-4 ml-auto" />
+                      ) : (
+                        <XMarkIcon className="h-4 w-4 ml-auto" />
+                      )}
+                    </motion.div>
+                  )) || (
+                    <div className="col-span-full text-center text-gray-500 dark:text-gray-400 py-8">
+                      No amenities listed
+                    </div>
+                  )
+                )}
               </div>
             </motion.div>
 
             {/* Nearby Places */}
             <motion.div variants={itemVariants} className="card">
               <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-6">
-                Nearby Places
+                {property.type === 'pg' ? 'Location Details' : 'Nearby Places'}
               </h2>
               <div className="space-y-3">
-                {property.nearbyPlaces.map((place, index) => (
-                  <div key={index} className="flex items-center justify-between py-2">
-                    <div>
-                      <div className="font-medium text-gray-900 dark:text-gray-100">
-                        {place.name}
-                      </div>
-                      <div className="text-sm text-gray-600 dark:text-gray-400">
-                        {place.type}
+                {property.type === 'pg' ? (
+                  // Show location details for PG
+                  <>
+                    <div className="flex items-center justify-between py-2">
+                      <div>
+                        <div className="font-medium text-gray-900 dark:text-gray-100">
+                          Main Location
+                        </div>
+                        <div className="text-sm text-gray-600 dark:text-gray-400">
+                          {property.location}
+                        </div>
                       </div>
                     </div>
-                    <div className="text-sm font-medium text-primary-600 dark:text-primary-400">
-                      {place.distance}
+                    {property.subLocation && (
+                      <div className="flex items-center justify-between py-2">
+                        <div>
+                          <div className="font-medium text-gray-900 dark:text-gray-100">
+                            Sub Location
+                          </div>
+                          <div className="text-sm text-gray-600 dark:text-gray-400">
+                            {property.subLocation}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {property.mapLocation && (
+                      <div className="flex items-center justify-between py-2">
+                        <div>
+                          <div className="font-medium text-gray-900 dark:text-gray-100">
+                            Map Location
+                          </div>
+                          <div className="text-sm text-gray-600 dark:text-gray-400">
+                            {property.mapLocation}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  // Show nearby places for rent properties
+                  property.nearbyPlaces?.map((place, index) => (
+                    <div key={index} className="flex items-center justify-between py-2">
+                      <div>
+                        <div className="font-medium text-gray-900 dark:text-gray-100">
+                          {place.name}
+                        </div>
+                        <div className="text-sm text-gray-600 dark:text-gray-400">
+                          {place.type}
+                        </div>
+                      </div>
+                      <div className="text-sm font-medium text-primary-600 dark:text-primary-400">
+                        {place.distance}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )) || (
+                    <div className="text-center text-gray-500 dark:text-gray-400 py-8">
+                      No nearby places listed
+                    </div>
+                  )
+                )}
               </div>
             </motion.div>
+
+            {/* Room Options for PG */}
+            {property.type === 'pg' && (
+              <motion.div variants={itemVariants} className="card">
+                <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-6">
+                  Room Options
+                </h2>
+                <div className="space-y-4">
+                  {Array.isArray(property.roomOptions) && property.roomOptions.length > 0 ? (
+                    property.roomOptions.map((room, index) => (
+                    <div key={index} className="border border-gray-200 dark:border-gray-700 rounded-xl p-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                          {room.name}
+                        </h3>
+                        <div className="text-2xl font-bold text-primary-600 dark:text-primary-400">
+                          ₹{room.price?.toLocaleString() || '0'}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                        <div>
+                          <span className="text-gray-600 dark:text-gray-400">Sharing:</span>
+                          <span className="ml-2 font-medium text-gray-900 dark:text-gray-100">
+                            {room.sharing || 'N/A'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-600 dark:text-gray-400">Toilet Sharing:</span>
+                          <span className="ml-2 font-medium text-gray-900 dark:text-gray-100">
+                            {room.toiletSharing || 'N/A'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-600 dark:text-gray-400">Security Deposit:</span>
+                          <span className="ml-2 font-medium text-gray-900 dark:text-gray-100">
+                            ₹{room.securityDeposit?.toLocaleString() || '0'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-600 dark:text-gray-400">Facilities:</span>
+                          <span className="ml-2 font-medium text-gray-900 dark:text-gray-100">
+                            {room.facilities?.length || 0}
+                          </span>
+                        </div>
+                      </div>
+                      {room.facilities && room.facilities.length > 0 && (
+                        <div className="mt-3">
+                          <div className="text-sm text-gray-600 dark:text-gray-400 mb-2">Facilities:</div>
+                          <div className="flex flex-wrap gap-2">
+                            {room.facilities.map((facility, facilityIndex) => (
+                              <span
+                                key={facilityIndex}
+                                className="px-2 py-1 bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300 rounded-full text-xs"
+                              >
+                                {facility}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    ))
+                  ) : (
+                    <div className="text-center text-gray-500 dark:text-gray-400 py-8">
+                      <div className="text-4xl mb-2">🏠</div>
+                      <p>No room options available</p>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            )}
+
+            {/* Meal Plan for PG */}
+            {property.type === 'pg' && (
+              <motion.div variants={itemVariants} className="card">
+                <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-6">
+                  Meal Plan
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {property.mealPlan && typeof property.mealPlan === 'object' ? (
+                    Object.entries(property.mealPlan).map(([day, meals]) => (
+                    <div key={day} className="border border-gray-200 dark:border-gray-700 rounded-xl p-4">
+                      <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3 capitalize">
+                        {day}
+                      </h3>
+                      <div className="space-y-2">
+                        <div>
+                          <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">Breakfast:</div>
+                          <div className="text-sm text-gray-900 dark:text-gray-100">
+                            {meals.breakfast?.join(', ') || 'Not specified'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">Lunch:</div>
+                          <div className="text-sm text-gray-900 dark:text-gray-100">
+                            {meals.lunch?.join(', ') || 'Not specified'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">Dinner:</div>
+                          <div className="text-sm text-gray-900 dark:text-gray-100">
+                            {meals.dinner?.join(', ') || 'Not specified'}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    ))
+                  ) : (
+                    <div className="col-span-full text-center text-gray-500 dark:text-gray-400 py-8">
+                      <div className="text-4xl mb-2">🍽️</div>
+                      <p>No meal plan information available</p>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            )}
 
             {/* Reviews - Commented out for now */}
             {/* <motion.div variants={itemVariants} className="card">
@@ -510,40 +848,54 @@ const PropertyDetails = () => {
               {/* Broker Info */}
               <motion.div variants={itemVariants} className="card">
                 <div className="text-center">
-                  <img 
-                    src={property.broker.image} 
-                    alt={property.broker.name}
-                    className="w-20 h-20 rounded-full object-cover mx-auto mb-4"
-                  />
-                  <h3 className="font-bold text-lg text-gray-900 dark:text-gray-100 mb-1">
-                    {property.broker.name}
-                  </h3>
-                  {property.broker.verified && (
-                    <div className="inline-flex items-center bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300 px-3 py-1 rounded-full text-xs font-medium mb-3">
-                      <ShieldCheckIcon className="h-3 w-3 mr-1" />
-                      Verified Broker
+                  {brokerLoading ? (
+                    <div className="animate-pulse">
+                      <div className="w-20 h-20 bg-gray-200 dark:bg-gray-700 rounded-full mx-auto mb-4"></div>
+                      <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mx-auto mb-2"></div>
+                      <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mx-auto mb-4"></div>
+                    </div>
+                  ) : broker ? (
+                    <>
+                      <img 
+                        src={broker.image || '/default-broker.png'} 
+                        alt={broker.name}
+                        className="w-20 h-20 rounded-full object-cover mx-auto mb-4"
+                      />
+                      <h3 className="font-bold text-lg text-gray-900 dark:text-gray-100 mb-1">
+                        {broker.name}
+                      </h3>
+                      {broker.verified && (
+                        <div className="inline-flex items-center bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300 px-3 py-1 rounded-full text-xs font-medium mb-3">
+                          <ShieldCheckIcon className="h-3 w-3 mr-1" />
+                          Verified Broker
+                        </div>
+                      )}
+                      
+                      <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400 mb-4">
+                        <div className="flex items-center justify-center">
+                          <ClockIcon className="h-4 w-4 mr-2" />
+                          Responds in {broker.responseTime || '24 hours'}
+                        </div>
+                        <div className="flex items-center justify-center">
+                          <CalendarDaysIcon className="h-4 w-4 mr-2" />
+                          Joined {broker.joinedDate || 'Recently'}
+                        </div>
+                        <div className="flex items-center justify-center">
+                          {broker.propertiesListed || '0'} properties listed
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-gray-500 dark:text-gray-400">
+                      <UserIcon className="h-12 w-12 mx-auto mb-2" />
+                      <p>Broker information not available</p>
                     </div>
                   )}
-                  
-                  <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400 mb-4">
-                    <div className="flex items-center justify-center">
-                      <ClockIcon className="h-4 w-4 mr-2" />
-                      Responds in {property.broker.responseTime}
-                    </div>
-                    <div className="flex items-center justify-center">
-                      <CalendarDaysIcon className="h-4 w-4 mr-2" />
-                      Joined {property.broker.joinedDate}
-                    </div>
-                    <div className="flex items-center justify-center">
-                      <StarIcon className="h-4 w-4 mr-2" />
-                      {property.broker.rating} rating • {property.broker.propertiesListed} properties
-                    </div>
-                  </div>
                   
                   <div className="space-y-3">
                     <motion.button
                       className="btn btn-primary w-full"
-                      onClick={() => setShowContactForm(true)}
+                      onClick={() => setShowBrokerCard(true)}
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
                     >
@@ -553,6 +905,7 @@ const PropertyDetails = () => {
                     
                     <motion.button
                       className="btn btn-outline w-full"
+                      onClick={() => setShowContactForm(true)}
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
                     >
@@ -629,14 +982,25 @@ const PropertyDetails = () => {
             </motion.button>
             
             <div className="relative w-full h-full flex items-center justify-center p-4">
-              <motion.img
-                src={property.images[currentImageIndex]}
-                alt=""
-                className="max-w-full max-h-full object-contain"
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.3 }}
-              />
+              {(() => {
+                const images = property.media || property.images || [];
+                const currentImage = images[currentImageIndex];
+                return currentImage ? (
+                  <motion.img
+                    src={typeof currentImage === 'string' ? currentImage : currentImage.url}
+                    alt=""
+                    className="max-w-full max-h-full object-contain"
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ duration: 0.3 }}
+                  />
+                ) : (
+                  <div className="text-white text-center">
+                    <div className="text-6xl mb-4">📷</div>
+                    <p>No image available</p>
+                  </div>
+                );
+              })()}
               
               {/* Gallery Navigation */}
               <button
@@ -655,7 +1019,7 @@ const PropertyDetails = () => {
               
               {/* Image Counter */}
               <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-black/50 text-white px-4 py-2 rounded-full">
-                {currentImageIndex + 1} of {property.images.length}
+                {currentImageIndex + 1} of {(property.media || property.images || []).length}
               </div>
             </div>
           </motion.div>
@@ -679,7 +1043,7 @@ const PropertyDetails = () => {
             >
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                  Contact Broker
+                  {property.type === 'pg' ? 'Contact Owner' : 'Contact Broker'}
                 </h3>
                 <button
                   onClick={() => setShowContactForm(false)}
@@ -739,6 +1103,13 @@ const PropertyDetails = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Broker Card Modal */}
+      <BrokerCard 
+        isOpen={showBrokerCard}
+        onClose={() => setShowBrokerCard(false)}
+        broker={broker || DEFAULT_BROKER}
+      />
     </div>
   );
 };

@@ -127,11 +127,11 @@ const SearchableDropdown = ({
       <motion.button
         type="button"
         className={`
-          w-full px-4 py-3 bg-white dark:bg-gray-700 
+          w-full px-4 py-3 md:py-4 bg-white dark:bg-gray-700 
           rounded-xl text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 
           focus:ring-blue-500 transition-all duration-200 cursor-pointer 
           shadow-sm hover:shadow-md
-          flex items-center justify-between text-left min-h-[48px]
+          flex items-center justify-between text-left min-h-[48px] md:min-h-[56px]
           outline-none appearance-none
           ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
         `}
@@ -166,7 +166,7 @@ const SearchableDropdown = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute z-[9999] w-full mt-2 bg-white dark:bg-gray-700 rounded-xl border border-gray-200 dark:border-gray-600 overflow-hidden"
+            className="absolute z-[99999] w-full mt-2 bg-white dark:bg-gray-700 rounded-xl border border-gray-200 dark:border-gray-600 overflow-hidden"
             style={{
               boxShadow: '0 35px 60px -12px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.1), 0 10px 25px -5px rgba(0, 0, 0, 0.1)'
             }}
@@ -194,7 +194,7 @@ const SearchableDropdown = ({
                     key={option.value}
                     ref={el => optionRefs.current[index] = el}
                     className={`
-                      w-full px-4 py-3 text-left transition-all duration-150 flex items-center justify-between text-sm
+                      w-full px-4 py-3 md:py-4 text-left transition-all duration-150 flex items-center justify-between text-sm
                       ${highlightedIndex === index 
                         ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' 
                         : 'text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600'

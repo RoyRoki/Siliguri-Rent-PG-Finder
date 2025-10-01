@@ -12,6 +12,8 @@ import {
 import Card from './Card';
 import Button from './Button';
 import { useApp } from '../../contexts/AppContext';
+import { searchSuggestionsService, amenitiesService } from '../../services/dataService';
+import { SILIGURI_LOCATIONS } from '../../constants';
 
 const SearchFilter = ({ 
   onSearch, 
@@ -23,6 +25,9 @@ const SearchFilter = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
+  const [locationSuggestions, setLocationSuggestions] = useState([]);
+  const [amenitiesList, setAmenitiesList] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [activeFilters, setActiveFilters] = useState({
     type: '',
     location: '',
@@ -35,42 +40,53 @@ const SearchFilter = ({
   const searchInputRef = useRef(null);
   const { showSuccess } = useApp();
 
-  // Mock suggestions - replace with actual data
-  const locationSuggestions = [
-    'Sevoke Road',
-    'Hill Cart Road', 
-    'Pradhan Nagar',
-    'NJP Area',
-    'Bidhan Nagar',
-    'Siliguri Main'
-  ];
+  // Load initial data
+  useEffect(() => {
+    const loadInitialData = async () => {
+      try {
+        setLoading(true);
+        const amenities = await amenitiesService.getAll();
+        setLocationSuggestions(SILIGURI_LOCATIONS);
+        setAmenitiesList(amenities.map(amenity => amenity.name));
+      } catch (error) {
+        console.error('Error loading initial data:', error);
+        // Fallback to empty arrays
+        setLocationSuggestions([]);
+        setAmenitiesList([]);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  const amenitiesList = [
-    'WiFi',
-    'AC',
-    'Parking',
-    'Security',
-    'Lift',
-    'Gym',
-    'Swimming Pool',
-    'Garden',
-    'Balcony',
-    'Furnished',
-    'Meals',
-    'Laundry',
-    'Housekeeping'
-  ];
+    loadInitialData();
+  }, []);
 
   // Generate search suggestions
   useEffect(() => {
-    if (searchTerm.length > 1) {
-      const filteredSuggestions = locationSuggestions.filter(location =>
-        location.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-      setSuggestions(filteredSuggestions);
-    } else {
-      setSuggestions([]);
-    }
+    const generateSuggestions = async () => {
+      if (searchTerm.length > 1) {
+        try {
+          const [locationSuggestions, propertySuggestions] = await Promise.all([
+            searchSuggestionsService.getLocationSuggestions(searchTerm),
+            searchSuggestionsService.getPropertySuggestions(searchTerm)
+          ]);
+          
+          const allSuggestions = [
+            ...locationSuggestions.map(loc => ({ type: 'location', value: loc.name, label: loc.name })),
+            ...propertySuggestions.map(prop => ({ type: 'property', value: prop.title, label: prop.title }))
+          ];
+          
+          setSuggestions(allSuggestions);
+        } catch (error) {
+          console.error('Error generating suggestions:', error);
+          setSuggestions([]);
+        }
+      } else {
+        setSuggestions([]);
+      }
+    };
+
+    generateSuggestions();
   }, [searchTerm]);
 
   const handleSearch = () => {
@@ -94,9 +110,11 @@ const SearchFilter = ({
   };
 
   const selectSuggestion = (suggestion) => {
-    setSearchTerm(suggestion);
+    setSearchTerm(suggestion.label);
     setShowSuggestions(false);
-    handleFilterChange('location', suggestion.toLowerCase().replace(' ', '-'));
+    if (suggestion.type === 'location') {
+      handleFilterChange('location', suggestion.value.toLowerCase().replace(' ', '-'));
+    }
   };
 
   const clearAllFilters = () => {
@@ -135,17 +153,17 @@ const SearchFilter = ({
   return (
     <div className={`space-y-4 ${className}`}>
       {/* Main Search Bar */}
-      <Card glass className="p-6">
-        <div className="flex flex-col lg:flex-row gap-4">
+      <Card glass className="p-4 md:p-6">
+        <div className="flex flex-row gap-2 md:gap-4 items-center">
           {/* Search Input */}
-          <div className="flex-1 relative">
+          <div className="flex-1 relative min-w-0">
             <div className="relative">
-              <MagnifyingGlassIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+              <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input
                 ref={searchInputRef}
                 type="text"
-                placeholder="Search by location, property type, or keywords..."
-                className="input-glass pl-12 pr-4 w-full"
+                placeholder="Search..."
+                className="input-glass pl-9 pr-3 py-2 w-full text-sm"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 onFocus={() => searchTerm && setShowSuggestions(true)}
@@ -155,7 +173,7 @@ const SearchFilter = ({
               
               {searchTerm && (
                 <motion.button
-                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
                   onClick={() => {
                     setSearchTerm('');
                     setSuggestions([]);
@@ -164,7 +182,7 @@ const SearchFilter = ({
                   whileHover={{ scale: 1.1 }}
                   whileTap={{ scale: 0.9 }}
                 >
-                  <XMarkIcon className="h-5 w-5" />
+                  <XMarkIcon className="h-4 w-4" />
                 </motion.button>
               )}
             </div>
@@ -181,15 +199,22 @@ const SearchFilter = ({
                 >
                   {suggestions.map((suggestion, index) => (
                     <motion.button
-                      key={suggestion}
+                      key={`${suggestion.type}-${suggestion.value}`}
                       className="w-full px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors flex items-center space-x-3"
                       onClick={() => handleSuggestionClick(suggestion)}
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       transition={{ delay: index * 0.05 }}
                     >
-                      <MapPinIcon className="h-4 w-4 text-gray-400" />
-                      <span className="text-gray-900 dark:text-gray-100">{suggestion}</span>
+                      {suggestion.type === 'location' ? (
+                        <MapPinIcon className="h-4 w-4 text-gray-400" />
+                      ) : (
+                        <HomeIcon className="h-4 w-4 text-gray-400" />
+                      )}
+                      <span className="text-gray-900 dark:text-gray-100">{suggestion.label}</span>
+                      <span className="ml-auto text-xs text-gray-500 dark:text-gray-400 capitalize">
+                        {suggestion.type}
+                      </span>
                     </motion.button>
                   ))}
                 </motion.div>
@@ -198,7 +223,7 @@ const SearchFilter = ({
           </div>
 
           {/* Quick Filter Buttons */}
-          <div className="flex flex-wrap lg:flex-nowrap gap-2">
+          <div className="flex gap-1 md:gap-2">
             <motion.button
               className={`btn ${
                 activeFilters.type === 'rent' 
@@ -209,8 +234,7 @@ const SearchFilter = ({
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
             >
-              <HomeIcon className="h-4 w-4 mr-2" />
-              Rent
+              <HomeIcon className="h-4 w-4" />
             </motion.button>
             
             <motion.button
@@ -223,8 +247,7 @@ const SearchFilter = ({
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
             >
-              <SparklesIcon className="h-4 w-4 mr-2" />
-              PG
+              <SparklesIcon className="h-4 w-4" />
             </motion.button>
 
             <motion.button
@@ -233,10 +256,9 @@ const SearchFilter = ({
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
             >
-              <FunnelIcon className="h-4 w-4 mr-2" />
-              More Filters
+              <FunnelIcon className="h-4 w-4" />
               {getActiveFilterCount() > 0 && (
-                <span className="absolute -top-2 -right-2 bg-primary-600 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+                <span className="absolute -top-2 -right-2 bg-primary-600 text-white text-xs rounded-full h-4 w-4 flex items-center justify-center">
                   {getActiveFilterCount()}
                 </span>
               )}

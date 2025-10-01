@@ -1,6 +1,6 @@
-const CACHE_NAME = 'siliguri-rentals-v1.0.0';
-const STATIC_CACHE = 'static-cache-v1';
-const DYNAMIC_CACHE = 'dynamic-cache-v1';
+const CACHE_NAME = 'siliguri-rentals-v1.0.1';
+const STATIC_CACHE = 'static-cache-v1.1';
+const DYNAMIC_CACHE = 'dynamic-cache-v1.1';
 
 // Cache static assets
 const STATIC_ASSETS = [
@@ -26,9 +26,27 @@ const NETWORK_FIRST_PATHS = [
   '/auth/'
 ];
 
+// Exclude Firestore API calls from service worker
+const EXCLUDED_PATHS = [
+  'firestore.googleapis.com',
+  'firebase.googleapis.com',
+  'googleapis.com'
+];
+
+// Check if request should be excluded from service worker
+function shouldExcludeRequest(url) {
+  return EXCLUDED_PATHS.some(path => url.includes(path));
+}
+
 // Install Service Worker
 self.addEventListener('install', (event) => {
   console.log('[SW] Installing Service Worker');
+  
+  // Skip installation in development mode
+  if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
+    console.log('[SW] Skipping installation in development mode');
+    return;
+  }
   
   event.waitUntil(
     caches.open(STATIC_CACHE)
@@ -49,6 +67,12 @@ self.addEventListener('install', (event) => {
 // Activate Service Worker
 self.addEventListener('activate', (event) => {
   console.log('[SW] Activating Service Worker');
+  
+  // Skip activation in development mode
+  if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
+    console.log('[SW] Skipping activation in development mode');
+    return;
+  }
   
   event.waitUntil(
     caches.keys()
@@ -81,6 +105,16 @@ self.addEventListener('fetch', (event) => {
 
   // Skip Chrome extension requests
   if (url.protocol === 'chrome-extension:') {
+    return;
+  }
+
+  // Skip development server requests (localhost)
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+    return;
+  }
+
+  // Skip Firestore API requests
+  if (shouldExcludeRequest(request.url)) {
     return;
   }
 

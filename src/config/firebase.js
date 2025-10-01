@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, connectAuthEmulator } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
+import { getAuth, connectAuthEmulator, setPersistence, browserLocalPersistence } from 'firebase/auth';
+import { getFirestore, connectFirestoreEmulator, initializeFirestore } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator } from 'firebase/storage';
 
 const firebaseConfig = {
@@ -17,8 +17,31 @@ const app = initializeApp(firebaseConfig);
 
 // Initialize Firebase services
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+
+// Initialize Firestore with proper settings
+let db;
+try {
+  // Try to initialize Firestore with the correct region
+  db = initializeFirestore(app, {
+    // Note: The region is automatically detected from the project
+  });
+  console.log('🔧 [FIREBASE] Firestore initialized successfully');
+} catch (error) {
+  console.warn('⚠️ [FIREBASE] Failed to initialize Firestore with settings, falling back to default:', error);
+  db = getFirestore(app);
+}
+
+export { db };
 export const storage = getStorage(app);
+
+// Set persistence to local storage (ensures user stays logged in)
+setPersistence(auth, browserLocalPersistence)
+  .then(() => {
+    console.log('🔐 Firebase Auth persistence set to local storage');
+  })
+  .catch((error) => {
+    console.error('❌ Error setting Firebase Auth persistence:', error);
+  });
 
 // Connect to emulators in development
 if (import.meta.env.DEV) {

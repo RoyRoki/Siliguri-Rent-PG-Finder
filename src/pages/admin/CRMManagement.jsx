@@ -13,6 +13,7 @@ import {
   ChatBubbleLeftRightIcon
 } from '@heroicons/react/24/outline';
 import { crmService, userRegistrationService, exportService, LEAD_STATUS } from '../../services/crmService';
+import { contactService, MESSAGE_STATUS } from '../../services/contactService';
 import Modal from '../../components/ui/Modal';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -25,6 +26,7 @@ const CRMManagement = () => {
   const [activeTab, setActiveTab] = useState('leads');
   const [leads, setLeads] = useState([]);
   const [registrations, setRegistrations] = useState([]);
+  const [contactMessages, setContactMessages] = useState([]);
   const [analytics, setAnalytics] = useState({});
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -63,14 +65,16 @@ const CRMManagement = () => {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [leadsData, registrationsData, analyticsData] = await Promise.all([
+      const [leadsData, registrationsData, messagesData, analyticsData] = await Promise.all([
         crmService.getAllLeads(),
         userRegistrationService.getAllRegistrations(),
+        contactService.getAllMessages(),
         crmService.getAnalytics()
       ]);
       
       setLeads(leadsData);
       setRegistrations(registrationsData);
+      setContactMessages(messagesData);
       setAnalytics(analyticsData);
     } catch (error) {
       showNotification('Error loading data: ' + error.message, 'error');
@@ -275,6 +279,12 @@ const CRMManagement = () => {
           color="purple"
         />
         <AnalyticsCard
+          title="Contact Messages"
+          value={contactMessages.length}
+          icon={ChatBubbleLeftRightIcon}
+          color="purple"
+        />
+        <AnalyticsCard
           title="User Registrations"
           value={registrations.length}
           icon={UserGroupIcon}
@@ -287,6 +297,7 @@ const CRMManagement = () => {
         <nav className="-mb-px flex space-x-8">
           {[
             { id: 'leads', label: 'Leads', count: leads.length },
+            { id: 'messages', label: 'Contact Messages', count: contactMessages.length },
             { id: 'registrations', label: 'User Registrations', count: registrations.length },
             { id: 'analytics', label: 'Analytics', count: null }
           ].map(tab => (
@@ -531,6 +542,193 @@ const CRMManagement = () => {
                         <Badge variant={reg.isActive ? 'success' : 'error'}>
                           {reg.isActive ? 'Active' : 'Inactive'}
                         </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'messages' && (
+        <div className="space-y-6">
+          {/* Search and Filters */}
+          <div className="bg-white p-4 rounded-lg shadow">
+            <div className="flex space-x-4">
+              <div className="flex-1">
+                <div className="relative">
+                  <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                  <Input
+                    type="text"
+                    placeholder="Search messages..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+              </div>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="all">All Status</option>
+                <option value={MESSAGE_STATUS.NEW}>New</option>
+                <option value={MESSAGE_STATUS.IN_PROGRESS}>In Progress</option>
+                <option value={MESSAGE_STATUS.RESOLVED}>Resolved</option>
+                <option value={MESSAGE_STATUS.CLOSED}>Closed</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Messages Table */}
+          <div className="bg-white shadow overflow-hidden sm:rounded-md">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      From
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Subject
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Message
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Date
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {contactMessages
+                    .filter(message => {
+                      const matchesSearch = !searchTerm || 
+                        message.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                        message.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                        message.subject?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                        message.message?.toLowerCase().includes(searchTerm.toLowerCase());
+                      
+                      const matchesStatus = statusFilter === 'all' || message.status === statusFilter;
+                      
+                      return matchesSearch && matchesStatus;
+                    })
+                    .map((message) => (
+                    <tr key={message.id} className={!message.isRead ? 'bg-blue-50' : ''}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <div className="flex-shrink-0 h-10 w-10">
+                            <div className="h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center">
+                              <span className="text-sm font-medium text-primary-600">
+                                {message.name?.charAt(0)?.toUpperCase() || 'U'}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="ml-4">
+                            <div className="text-sm font-medium text-gray-900">
+                              {message.name}
+                            </div>
+                            <div className="text-sm text-gray-500">
+                              {message.email}
+                            </div>
+                            {message.phone && (
+                              <div className="text-sm text-gray-500">
+                                {message.phone}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-900">
+                          {message.subject}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="text-sm text-gray-900 max-w-xs truncate">
+                          {message.message}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {message.createdAt?.toDate ? 
+                          message.createdAt.toDate().toLocaleDateString() : 
+                          'N/A'
+                        }
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Badge
+                          color={
+                            message.status === MESSAGE_STATUS.NEW ? 'blue' :
+                            message.status === MESSAGE_STATUS.IN_PROGRESS ? 'yellow' :
+                            message.status === MESSAGE_STATUS.RESOLVED ? 'green' :
+                            'gray'
+                          }
+                        >
+                          {message.status?.replace('_', ' ').toUpperCase() || 'NEW'}
+                        </Badge>
+                        {!message.isRead && (
+                          <span className="ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                            Unread
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <div className="flex space-x-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedLead(message);
+                              setShowLeadModal(true);
+                            }}
+                          >
+                            <EyeIcon className="h-4 w-4" />
+                          </Button>
+                          {!message.isRead && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={async () => {
+                                try {
+                                  await contactService.markAsRead(message.id);
+                                  showNotification('Message marked as read');
+                                  loadData();
+                                } catch (error) {
+                                  showNotification('Error marking as read: ' + error.message, 'error');
+                                }
+                              }}
+                            >
+                              Mark Read
+                            </Button>
+                          )}
+                          <select
+                            value={message.status || MESSAGE_STATUS.NEW}
+                            onChange={async (e) => {
+                              try {
+                                await contactService.updateStatus(message.id, e.target.value);
+                                showNotification('Status updated');
+                                loadData();
+                              } catch (error) {
+                                showNotification('Error updating status: ' + error.message, 'error');
+                              }
+                            }}
+                            className="text-xs border border-gray-300 rounded px-2 py-1"
+                          >
+                            <option value={MESSAGE_STATUS.NEW}>New</option>
+                            <option value={MESSAGE_STATUS.IN_PROGRESS}>In Progress</option>
+                            <option value={MESSAGE_STATUS.RESOLVED}>Resolved</option>
+                            <option value={MESSAGE_STATUS.CLOSED}>Closed</option>
+                          </select>
+                        </div>
                       </td>
                     </tr>
                   ))}

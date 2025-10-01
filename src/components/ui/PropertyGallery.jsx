@@ -17,6 +17,38 @@ const PropertyGallery = ({
   autoplayInterval = 5000,
   className = ""
 }) => {
+  // Process media array to handle both old and new formats
+  const processedMedia = media.map((item, index) => {
+    // Handle new media format (from Cloudinary upload)
+    if (typeof item === 'object' && item.url) {
+      return {
+        src: item.url,
+        thumbnail: item.thumbnail || item.url,
+        type: item.type?.startsWith('video/') ? 'video' : 'image',
+        alt: item.originalName || item.name || `Property image ${index + 1}`,
+        ...item
+      };
+    }
+    // Handle old format or string URLs
+    else if (typeof item === 'string') {
+      return {
+        src: item,
+        thumbnail: item,
+        type: 'image',
+        alt: `Property image ${index + 1}`
+      };
+    }
+    // Handle existing format
+    else {
+      return {
+        src: item.src || item.url || item,
+        thumbnail: item.thumbnail || item.src || item.url || item,
+        type: item.type || 'image',
+        alt: item.alt || `Property image ${index + 1}`,
+        ...item
+      };
+    }
+  });
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isAutoplay, setIsAutoplay] = useState(autoplay);
@@ -29,16 +61,16 @@ const PropertyGallery = ({
 
   // Autoplay functionality
   useEffect(() => {
-    if (isAutoplay && media.length > 1) {
+    if (isAutoplay && processedMedia.length > 1) {
       autoplayRef.current = setInterval(() => {
-        setCurrentIndex((prev) => (prev + 1) % media.length);
+        setCurrentIndex((prev) => (prev + 1) % processedMedia.length);
       }, autoplayInterval);
     } else {
       clearInterval(autoplayRef.current);
     }
 
     return () => clearInterval(autoplayRef.current);
-  }, [isAutoplay, media.length, autoplayInterval]);
+  }, [isAutoplay, processedMedia.length, autoplayInterval]);
 
   // Update drag constraints when zoom changes
   useEffect(() => {
@@ -54,11 +86,11 @@ const PropertyGallery = ({
   }, [zoomLevel]);
 
   const goToPrevious = () => {
-    setCurrentIndex((prev) => (prev - 1 + media.length) % media.length);
+    setCurrentIndex((prev) => (prev - 1 + processedMedia.length) % processedMedia.length);
   };
 
   const goToNext = () => {
-    setCurrentIndex((prev) => (prev + 1) % media.length);
+    setCurrentIndex((prev) => (prev + 1) % processedMedia.length);
   };
 
   const toggleAutoplay = () => {
@@ -124,7 +156,7 @@ const PropertyGallery = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isFullscreen, zoomLevel]);
 
-  if (!media || media.length === 0) {
+  if (!processedMedia || processedMedia.length === 0) {
     return (
       <div className={`aspect-video bg-gray-100 dark:bg-gray-800 rounded-lg flex items-center justify-center ${className}`}>
         <div className="text-gray-500 dark:text-gray-400 text-center">
@@ -140,23 +172,23 @@ const PropertyGallery = ({
       <div className={`relative group ${className}`} ref={containerRef}>
         {/* Main Media Display */}
         <div className="relative aspect-video bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden">
-          {media[currentIndex].type === 'image' ? (
+          {processedMedia[currentIndex].type === 'image' ? (
             <img
-              src={media[currentIndex].src}
-              alt={media[currentIndex].alt || `Property image ${currentIndex + 1}`}
+              src={processedMedia[currentIndex].src}
+              alt={processedMedia[currentIndex].alt || `Property image ${currentIndex + 1}`}
               className="w-full h-full object-cover"
             />
           ) : (
             <video
-              src={media[currentIndex].src}
+              src={processedMedia[currentIndex].src}
               className="w-full h-full object-cover"
               controls
-              poster={media[currentIndex].thumbnail}
+              poster={processedMedia[currentIndex].thumbnail}
             />
           )}
 
           {/* Navigation Buttons */}
-          {media.length > 1 && (
+          {processedMedia.length > 1 && (
             <>
               <motion.button
                 className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-black/50 text-white p-3 rounded-full opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm"
@@ -206,17 +238,17 @@ const PropertyGallery = ({
           </div>
 
           {/* Image Counter */}
-          {media.length > 1 && (
+          {processedMedia.length > 1 && (
             <div className="absolute bottom-4 right-4 bg-black/50 text-white px-3 py-1 rounded-full text-sm backdrop-blur-sm">
-              {currentIndex + 1} / {media.length}
+              {currentIndex + 1} / {processedMedia.length}
             </div>
           )}
         </div>
 
         {/* Thumbnail Strip */}
-        {media.length > 1 && (
+        {processedMedia.length > 1 && (
           <div className="flex space-x-2 overflow-x-auto pb-2">
-            {media.map((item, index) => (
+            {processedMedia.map((item, index) => (
               <motion.div
                 key={index}
                 className={`flex-shrink-0 cursor-pointer rounded-lg overflow-hidden border-2 transition-all ${

@@ -216,16 +216,26 @@ export const userRegistrationService = {
       const docRef = await addDoc(collection(db, 'user_registrations'), registration);
       
       // Also create a lead
-      await crmService.addLead({
+      const leadData = {
         name: userData.name,
-        phone: userData.phone,
-        email: userData.email,
-        whatsapp: userData.whatsapp,
         preferredLocation: userData.preferredLocation,
         budgetRange: userData.budgetRange,
         propertyType: userData.propertyType,
         source: 'website_registration'
-      });
+      };
+
+      // Only add contact fields that exist
+      if (userData.email) {
+        leadData.email = userData.email;
+      }
+      if (userData.phone) {
+        leadData.phone = userData.phone;
+      }
+      if (userData.whatsapp) {
+        leadData.whatsapp = userData.whatsapp;
+      }
+
+      await crmService.addLead(leadData);
 
       return { id: docRef.id, ...registration };
     } catch (error) {

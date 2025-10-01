@@ -169,3 +169,18 @@ export const FEATURES = {
   ENABLE_NOTIFICATIONS: true,
   ENABLE_ANALYTICS: true
 };
+
+// Default broker information for users
+export const DEFAULT_BROKER = {
+  name: 'Siliguri Property Hub',
+  phone: '+91 9876543210',
+  email: 'info@siliguripropertyhub.com',
+  whatsapp: '+91 9876543210',
+  image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face',
+  responseTime: '2 hours',
+  rating: 4.8,
+  propertiesListed: '150+',
+  joinedDate: '2020',
+  verified: true,
+  mobile: '+91 9876543210'
+};

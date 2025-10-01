@@ -70,7 +70,7 @@ const ThemeToggle = ({ showLabel = false, variant = 'button' }) => {
         relative p-2.5 rounded-2xl border transition-all duration-300
         ${isDarkMode 
           ? 'bg-gray-800 border-gray-600 text-yellow-400 hover:bg-gray-700' 
-          : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+          : 'bg-transparent border-gray-200 text-gray-600 hover:bg-gray-50'
         }
         ${showLabel ? 'px-4' : ''}
         focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2

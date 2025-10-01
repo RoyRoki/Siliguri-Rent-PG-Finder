@@ -105,11 +105,11 @@ const ModernDropdown = ({
       <motion.button
         type="button"
         className={`
-          w-full px-4 py-3 bg-white dark:bg-gray-700 
+          w-full px-4 py-3 md:py-4 bg-white dark:bg-gray-700 
           rounded-xl text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 
           focus:ring-blue-500 transition-all duration-200 cursor-pointer 
           shadow-sm hover:shadow-md
-          flex items-center justify-between text-left min-h-[48px]
+          flex items-center justify-between text-left min-h-[48px] md:min-h-[56px]
           outline-none appearance-none
           ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
         `}
@@ -144,7 +144,7 @@ const ModernDropdown = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute z-50 w-full mt-2 bg-white dark:bg-gray-700 rounded-xl shadow-lg overflow-hidden"
+            className="absolute z-[99999] w-full mt-2 bg-white dark:bg-gray-700 rounded-xl shadow-lg overflow-hidden"
           >
             <div className="max-h-60 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600 scrollbar-track-transparent">
               {options.map((option, index) => (
@@ -152,7 +152,7 @@ const ModernDropdown = ({
                   key={option.value}
                   ref={el => optionRefs.current[index] = el}
                   className={`
-                    w-full px-4 py-3 text-left transition-all duration-150 flex items-center justify-between text-sm
+                    w-full px-4 py-3 md:py-4 text-left transition-all duration-150 flex items-center justify-between text-sm
                     ${highlightedIndex === index 
                       ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' 
                       : 'text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600'

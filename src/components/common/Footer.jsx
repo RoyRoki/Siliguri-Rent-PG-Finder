@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { HomeIcon, PhoneIcon, EnvelopeIcon } from '@heroicons/react/24/outline';
 import { CONTACT_INFO, SOCIAL_LINKS } from '../../constants';
+import ThemeToggle from '../ui/ThemeToggle';
 
 const Footer = () => {
   const quickLinks = [
@@ -114,20 +115,25 @@ const Footer = () => {
       {/* Bottom Bar */}
       <div className="border-t border-gray-800">
         <div className="container-custom py-4">
-          <div className="flex flex-col md:flex-row justify-between items-center space-y-2 md:space-y-0">
+          <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
             <p className="text-gray-400 text-sm">
               © 2024 Siliguri Rentals. All rights reserved.
             </p>
-            <div className="flex items-center space-x-6">
-              <Link to="/privacy" className="text-gray-400 hover:text-white text-sm transition-colors">
-                Privacy Policy
-              </Link>
-              <Link to="/terms" className="text-gray-400 hover:text-white text-sm transition-colors">
-                Terms of Service
-              </Link>
-              <Link to="/admin/login" className="text-gray-400 hover:text-white text-sm transition-colors">
-                Admin
-              </Link>
+            <div className="flex flex-col md:flex-row items-center space-y-3 md:space-y-0 md:space-x-6">
+              <div className="flex items-center space-x-4">
+                <ThemeToggle variant="button" />
+                <Link to="/admin/login" className="text-gray-400 hover:text-white text-sm transition-colors">
+                  Admin Login
+                </Link>
+              </div>
+              <div className="flex items-center space-x-6">
+                <Link to="/privacy" className="text-gray-400 hover:text-white text-sm transition-colors">
+                  Privacy Policy
+                </Link>
+                <Link to="/terms" className="text-gray-400 hover:text-white text-sm transition-colors">
+                  Terms of Service
+                </Link>
+              </div>
             </div>
           </div>
         </div>

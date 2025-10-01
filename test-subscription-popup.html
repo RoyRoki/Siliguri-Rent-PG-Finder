@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Subscription Popup</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .button {
+            background: #3b82f6;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        .button:hover {
+            background: #2563eb;
+        }
+        .info {
+            background: #f0f9ff;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            border-left: 4px solid #3b82f6;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .success { background: #d1fae5; color: #065f46; }
+        .error { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Subscription Popup Test</h1>
+        
+        <div class="info">
+            <h3>Test Instructions:</h3>
+            <ol>
+                <li>Click "Clear localStorage" to reset the popup state</li>
+                <li>Refresh the page and wait 10 seconds</li>
+                <li>The subscription popup should appear</li>
+                <li>Enter just email or phone and submit (no name required!)</li>
+                <li>Refresh the page again - popup should NOT appear</li>
+            </ol>
+        </div>
+
+        <div>
+            <button class="button" onclick="clearLocalStorage()">Clear localStorage</button>
+            <button class="button" onclick="checkStatus()">Check Status</button>
+            <button class="button" onclick="simulateSubscription()">Simulate Subscription</button>
+        </div>
+
+        <div id="status"></div>
+
+        <div class="info">
+            <h3>Current localStorage Values:</h3>
+            <pre id="localStorageValues"></pre>
+        </div>
+    </div>
+
+    <script>
+        function clearLocalStorage() {
+            localStorage.removeItem('subscription_popup_shown');
+            localStorage.removeItem('subscription_date');
+            localStorage.removeItem('subscription_dismissed');
+            updateStatus('LocalStorage cleared!', 'success');
+            updateLocalStorageDisplay();
+        }
+
+        function checkStatus() {
+            const popupShown = localStorage.getItem('subscription_popup_shown');
+            const subscriptionDate = localStorage.getItem('subscription_date');
+            const dismissedDate = localStorage.getItem('subscription_dismissed');
+            
+            let message = 'Status: ';
+            if (popupShown) {
+                message += 'Popup has been shown/subscribed';
+                if (subscriptionDate) {
+                    message += ` (Subscribed: ${new Date(subscriptionDate).toLocaleString()})`;
+                }
+                if (dismissedDate) {
+                    message += ` (Dismissed: ${new Date(dismissedDate).toLocaleString()})`;
+                }
+            } else {
+                message += 'Popup will show after 10 seconds';
+            }
+            
+            updateStatus(message, popupShown ? 'success' : 'error');
+            updateLocalStorageDisplay();
+        }
+
+        function simulateSubscription() {
+            localStorage.setItem('subscription_popup_shown', 'true');
+            localStorage.setItem('subscription_date', new Date().toISOString());
+            updateStatus('Subscription simulated! Popup will not show again.', 'success');
+            updateLocalStorageDisplay();
+        }
+
+        function updateStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        function updateLocalStorageDisplay() {
+            const valuesDiv = document.getElementById('localStorageValues');
+            const values = {
+                'subscription_popup_shown': localStorage.getItem('subscription_popup_shown'),
+                'subscription_date': localStorage.getItem('subscription_date'),
+                'subscription_dismissed': localStorage.getItem('subscription_dismissed')
+            };
+            valuesDiv.textContent = JSON.stringify(values, null, 2);
+        }
+
+        // Initialize display
+        updateLocalStorageDisplay();
+        checkStatus();
+    </script>
+</body>
+</html>

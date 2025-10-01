@@ -19,7 +19,7 @@ import {
   getDownloadURL, 
   deleteObject 
 } from 'firebase/storage';
-import { db, storage } from '../config/firebase';
+import { db, storage, auth } from '../config/firebase';
 
 // Property types
 export const PROPERTY_TYPES = {
@@ -59,7 +59,7 @@ export const rentService = {
   },
 
   // Get all rent properties
-  getAll: async (filters = {}) => {
+  getAll: async (filters = {}, hideOwnerDetails = true) => {
     try {
       let q = collection(db, 'rents');
       const queryConstraints = [orderBy('createdAt', 'desc')];
@@ -73,10 +73,20 @@ export const rentService = {
       q = query(q, ...queryConstraints);
       const querySnapshot = await getDocs(q);
       
-      let properties = querySnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
+      let properties = querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        const property = { id: doc.id, ...data };
+        
+        // Hide owner details for users if requested
+        if (hideOwnerDetails) {
+          delete property.ownerName;
+          delete property.ownerPhone;
+          delete property.ownerEmail;
+          delete property.ownerMobile;
+        }
+        
+        return property;
+      });
 
       // Apply client-side filtering to avoid composite index requirements
       if (filters.location) {
@@ -118,13 +128,24 @@ export const rentService = {
   },
 
   // Get rent property by ID
-  getById: async (id) => {
+  getById: async (id, hideOwnerDetails = true) => {
     try {
       const docRef = doc(db, 'rents', id);
       const docSnap = await getDoc(docRef);
       
       if (docSnap.exists()) {
-        return { id: docSnap.id, ...docSnap.data() };
+        const data = docSnap.data();
+        const property = { id: docSnap.id, ...data };
+        
+        // Hide owner details for users if requested
+        if (hideOwnerDetails) {
+          delete property.ownerName;
+          delete property.ownerPhone;
+          delete property.ownerEmail;
+          delete property.ownerMobile;
+        }
+        
+        return property;
       } else {
         throw new Error('Property not found');
       }
@@ -187,22 +208,7 @@ export const pgService = {
   // Add PG property
   add: async (propertyData, files = []) => {
     try {
-      let mediaUrls = [];
-      
-      // Try to upload files, but don't fail if storage is not available
-      try {
-        mediaUrls = await uploadFiles(files, 'pgs');
-      } catch (uploadError) {
-        console.warn('File upload failed, continuing without media:', uploadError.message);
-        // Use placeholder images if upload fails
-        mediaUrls = files.map(file => ({
-          url: `https://via.placeholder.com/400x300?text=${encodeURIComponent(file.name)}`,
-          name: file.name,
-          type: file.type,
-          size: file.size,
-          isMock: true
-        }));
-      }
+      const mediaUrls = await uploadFiles(files, 'pgs');
       
       // Calculate price range from room options
       const priceRange = calculatePriceRange(propertyData.roomOptions);
@@ -227,7 +233,7 @@ export const pgService = {
   },
 
   // Get all PG properties
-  getAll: async (filters = {}) => {
+  getAll: async (filters = {}, hideOwnerDetails = true) => {
     try {
       let q = collection(db, 'pgs');
       const queryConstraints = [orderBy('createdAt', 'desc')];
@@ -241,10 +247,20 @@ export const pgService = {
       q = query(q, ...queryConstraints);
       const querySnapshot = await getDocs(q);
       
-      let properties = querySnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
+      let properties = querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        const property = { id: doc.id, ...data };
+        
+        // Hide owner details for users if requested
+        if (hideOwnerDetails) {
+          delete property.ownerName;
+          delete property.ownerPhone;
+          delete property.ownerEmail;
+          delete property.ownerMobile;
+        }
+        
+        return property;
+      });
 
       // Apply client-side filtering to avoid composite index requirements
       if (filters.pgType) {
@@ -276,13 +292,24 @@ export const pgService = {
   },
 
   // Get PG property by ID
-  getById: async (id) => {
+  getById: async (id, hideOwnerDetails = true) => {
     try {
       const docRef = doc(db, 'pgs', id);
       const docSnap = await getDoc(docRef);
       
       if (docSnap.exists()) {
-        return { id: docSnap.id, ...docSnap.data() };
+        const data = docSnap.data();
+        const property = { id: docSnap.id, ...data };
+        
+        // Hide owner details for users if requested
+        if (hideOwnerDetails) {
+          delete property.ownerName;
+          delete property.ownerPhone;
+          delete property.ownerEmail;
+          delete property.ownerMobile;
+        }
+        
+        return property;
       } else {
         throw new Error('PG property not found');
       }
@@ -299,21 +326,8 @@ export const pgService = {
       let mediaUrls = existingProperty.media || [];
 
       if (newFiles.length > 0) {
-        try {
-          const newMediaUrls = await uploadFiles(newFiles, 'pgs');
-          mediaUrls = [...mediaUrls, ...newMediaUrls];
-        } catch (uploadError) {
-          console.warn('File upload failed during update, continuing without new media:', uploadError.message);
-          // Use placeholder images if upload fails
-          const placeholderUrls = newFiles.map(file => ({
-            url: `https://via.placeholder.com/400x300?text=${encodeURIComponent(file.name)}`,
-            name: file.name,
-            type: file.type,
-            size: file.size,
-            isMock: true
-          }));
-          mediaUrls = [...mediaUrls, ...placeholderUrls];
-        }
+        const newMediaUrls = await uploadFiles(newFiles, 'pgs');
+        mediaUrls = [...mediaUrls, ...newMediaUrls];
       }
 
       // Recalculate price range if room options changed
@@ -402,31 +416,15 @@ const uploadFiles = async (files, folder) => {
       return [];
     }
 
-    // Check if Firebase Storage is available and working
+    // Check if Firebase Storage is available
     if (!storage) {
-      console.warn('Firebase Storage not available, using mock URLs');
-      return files.map(file => ({
-        url: `https://via.placeholder.com/400x300?text=${encodeURIComponent(file.name)}`,
-        name: file.name,
-        type: file.type,
-        size: file.size,
-        isMock: true
-      }));
+      throw new Error('Firebase Storage not configured');
     }
 
-    // Test if storage is accessible by trying to create a reference
-    try {
-      const testRef = ref(storage, 'test-connection');
-      // If we can create a reference, storage is available
-    } catch (storageError) {
-      console.warn('Firebase Storage not accessible, using mock URLs:', storageError.message);
-      return files.map(file => ({
-        url: `https://via.placeholder.com/400x300?text=${encodeURIComponent(file.name)}`,
-        name: file.name,
-        type: file.type,
-        size: file.size,
-        isMock: true
-      }));
+    // Check if user is authenticated
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error('User must be authenticated to upload files');
     }
 
     const uploadPromises = files.map(async (file) => {
@@ -435,8 +433,30 @@ const uploadFiles = async (files, folder) => {
         const storageRef = ref(storage, fileName);
         
         console.log('Uploading file:', fileName, 'to folder:', folder);
+        console.log('File size:', file.size, 'bytes');
+        console.log('File type:', file.type);
         
-        const snapshot = await uploadBytes(storageRef, file);
+        // Upload with retry mechanism
+        let snapshot;
+        let retries = 3;
+        
+        while (retries > 0) {
+          try {
+            snapshot = await uploadBytes(storageRef, file);
+            break;
+          } catch (uploadError) {
+            console.warn(`Upload attempt failed, retries left: ${retries - 1}`, uploadError);
+            retries--;
+            
+            if (retries === 0) {
+              throw uploadError;
+            }
+            
+            // Wait before retry
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          }
+        }
+        
         const downloadURL = await getDownloadURL(snapshot.ref);
         
         console.log('File uploaded successfully:', downloadURL);
@@ -445,29 +465,21 @@ const uploadFiles = async (files, folder) => {
           url: downloadURL,
           name: file.name,
           type: file.type,
-          size: file.size,
-          isMock: false
+          size: file.size
         };
       } catch (fileError) {
         console.error('Error uploading individual file:', file.name, fileError);
         
-        // Check if it's a CORS or storage error
-        if (fileError.code === 'storage/unauthorized' || 
-            fileError.code === 'storage/unknown' ||
-            fileError.message.includes('CORS') ||
-            fileError.message.includes('Network Error')) {
-          console.warn(`Storage not accessible, using placeholder for ${file.name}`);
+        // Check for specific error types
+        if (fileError.code === 'storage/unauthorized') {
+          throw new Error('Unauthorized: Please check your authentication and storage permissions');
+        } else if (fileError.code === 'storage/network-request-failed') {
+          throw new Error('Network error: Please check your internet connection and try again');
+        } else if (fileError.message.includes('CORS') || fileError.message.includes('Cross-Origin')) {
+          throw new Error('CORS Error: Please configure CORS for Firebase Storage. See CORS_SETUP_INSTRUCTIONS.md for details.');
         } else {
-          console.warn(`Upload failed for ${file.name}, using placeholder`);
+          throw new Error(`Failed to upload ${file.name}: ${fileError.message}`);
         }
-        
-        return {
-          url: `https://via.placeholder.com/400x300?text=${encodeURIComponent(file.name)}`,
-          name: file.name,
-          type: file.type,
-          size: file.size,
-          isMock: true
-        };
       }
     });
 
@@ -475,30 +487,24 @@ const uploadFiles = async (files, folder) => {
   } catch (error) {
     console.error('File upload error:', error);
     
-    // Fallback to placeholder images if all uploads fail
-    console.warn('All file uploads failed, using placeholder images');
-    return files.map(file => ({
-      url: `https://via.placeholder.com/400x300?text=${encodeURIComponent(file.name)}`,
-      name: file.name,
-      type: file.type,
-      size: file.size,
-      isMock: true
-    }));
+    // Provide more specific error messages
+    if (error.message.includes('CORS') || error.message.includes('Cross-Origin')) {
+      throw new Error('CORS Error: Firebase Storage CORS configuration is missing. Please follow the instructions in CORS_SETUP_INSTRUCTIONS.md to fix this issue.');
+    } else if (error.message.includes('Unauthorized')) {
+      throw new Error('Authentication Error: Please make sure you are logged in and have permission to upload files.');
+    } else if (error.message.includes('Network')) {
+      throw new Error('Network Error: Please check your internet connection and try again.');
+    } else {
+      throw new Error(`Failed to upload files: ${error.message}`);
+    }
   }
 };
 
 // Delete file by URL
 const deleteFileByUrl = async (url) => {
   try {
-    // Skip deletion for placeholder URLs and mock files
-    if (url.includes('via.placeholder.com') || url.includes('placeholder') || url.includes('mock')) {
-      console.log('Skipping deletion of placeholder/mock URL:', url);
-      return;
-    }
-
     if (!storage) {
-      console.warn('Firebase Storage not available, skipping file deletion');
-      return;
+      throw new Error('Firebase Storage not configured');
     }
 
     const storageRef = ref(storage, url);
@@ -513,11 +519,11 @@ const deleteFileByUrl = async (url) => {
 // Search service
 export const searchService = {
   // Search properties
-  search: async (searchTerm, filters = {}) => {
+  search: async (searchTerm, filters = {}, hideOwnerDetails = true) => {
     try {
       const [rentResults, pgResults] = await Promise.all([
-        rentService.getAll(filters),
-        pgService.getAll(filters)
+        rentService.getAll(filters, hideOwnerDetails),
+        pgService.getAll(filters, hideOwnerDetails)
       ]);
 
       // Simple text search (in production, consider using Algolia or similar)

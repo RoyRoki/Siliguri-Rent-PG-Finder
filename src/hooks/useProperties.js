@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { rentService, pgService, searchService } from '../services/propertyService';
+import { dualRentService, dualPGService } from '../services/dualCollectionService';
 import { useApp } from '../contexts/AppContext';
 
 export const useProperties = (type = 'both', filters = {}) => {
@@ -16,12 +16,12 @@ export const useProperties = (type = 'both', filters = {}) => {
       let results = [];
       
       if (type === 'rent' || type === 'both') {
-        const rentProperties = await rentService.getAll(filters);
+        const rentProperties = await dualRentService.getAll(filters); // Public data only
         results = [...results, ...rentProperties];
       }
       
       if (type === 'pg' || type === 'both') {
-        const pgProperties = await pgService.getAll(filters);
+        const pgProperties = await dualPGService.getAll(filters); // Public data only
         results = [...results, ...pgProperties];
       }
 
@@ -66,7 +66,30 @@ export const useProperties = (type = 'both', filters = {}) => {
       setLoading(true);
       setError(null);
 
-      const results = await searchService.search(searchTerm, searchFilters);
+      // Simple search implementation for dual collections
+      const [rentResults, pgResults] = await Promise.all([
+        dualRentService.getAll(searchFilters),
+        dualPGService.getAll(searchFilters)
+      ]);
+
+      // Filter by search term
+      const filterBySearchTerm = (properties) => {
+        if (!searchTerm) return properties;
+        
+        return properties.filter(property => 
+          property.location?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          property.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          property.amenities?.some(amenity => 
+            amenity.toLowerCase().includes(searchTerm.toLowerCase())
+          )
+        );
+      };
+
+      const results = {
+        rents: filterBySearchTerm(rentResults),
+        pgs: filterBySearchTerm(pgResults),
+        total: filterBySearchTerm([...rentResults, ...pgResults]).length
+      };
       
       // Combine rent and PG results
       const combinedResults = [...results.rents, ...results.pgs];
@@ -138,9 +161,9 @@ export const useProperty = (id, type) => {
 
       let result;
       if (type === 'rent') {
-        result = await rentService.getById(id);
+        result = await dualRentService.getById(id); // Public data only
       } else if (type === 'pg') {
-        result = await pgService.getById(id);
+        result = await dualPGService.getById(id); // Public data only
       }
 
       setProperty(result);

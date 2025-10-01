@@ -49,7 +49,7 @@ const Card = ({
 
 const CardHeader = ({ children, className, ...props }) => {
   return (
-    <div className={clsx('border-b border-gray-200 pb-4 mb-4', className)} {...props}>
+    <div className={clsx('border-b border-gray-200 dark:border-gray-700 pb-4 mb-4', className)} {...props}>
       {children}
     </div>
   );
@@ -57,7 +57,7 @@ const CardHeader = ({ children, className, ...props }) => {
 
 const CardTitle = ({ children, className, ...props }) => {
   return (
-    <h3 className={clsx('text-lg font-semibold text-gray-900', className)} {...props}>
+    <h3 className={clsx('text-lg font-semibold text-gray-900 dark:text-gray-100', className)} {...props}>
       {children}
     </h3>
   );
@@ -65,7 +65,7 @@ const CardTitle = ({ children, className, ...props }) => {
 
 const CardContent = ({ children, className, ...props }) => {
   return (
-    <div className={clsx('text-gray-700', className)} {...props}>
+    <div className={clsx('text-gray-700 dark:text-gray-300', className)} {...props}>
       {children}
     </div>
   );
@@ -73,7 +73,7 @@ const CardContent = ({ children, className, ...props }) => {
 
 const CardFooter = ({ children, className, ...props }) => {
   return (
-    <div className={clsx('border-t border-gray-200 pt-4 mt-4', className)} {...props}>
+    <div className={clsx('border-t border-gray-200 dark:border-gray-700 pt-4 mt-4', className)} {...props}>
       {children}
     </div>
   );

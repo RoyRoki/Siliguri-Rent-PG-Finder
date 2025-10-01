@@ -1,11 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MagnifyingGlassIcon, FunnelIcon } from '@heroicons/react/24/outline';
 import { SearchResultsSkeleton } from '../../components/ui/Skeleton';
 import ModernDropdown from '../../components/ui/ModernDropdown';
+import SearchableDropdown from '../../components/ui/SearchableDropdown';
 import PropertyCard from '../../components/ui/PropertyCard';
+import BrokerCard from '../../components/ui/BrokerCard';
 import { useProperties } from '../../hooks/useProperties';
 import { useWishlist } from '../../contexts/WishlistContext';
+import { brokersService } from '../../services/dataService';
+import { SILIGURI_LOCATIONS } from '../../constants';
 
 const PropertyListings = ({ type = 'both' }) => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -17,13 +21,53 @@ const PropertyListings = ({ type = 'both' }) => {
     amenities: [],
     furnished: ''
   });
+  const [showBrokerCard, setShowBrokerCard] = useState(false);
+  const [broker, setBroker] = useState(null);
+  const [locationOptions, setLocationOptions] = useState([]);
+  const [loadingLocations, setLoadingLocations] = useState(false);
+
+  // Handle broker card
+  const handleBrokerCardOpen = async () => {
+    try {
+      const randomBroker = await brokersService.getRandom();
+      setBroker(randomBroker);
+      setShowBrokerCard(true);
+    } catch (error) {
+      console.error('Error fetching random broker:', error);
+    }
+  };
+
+  const handleBrokerCardClose = () => {
+    setShowBrokerCard(false);
+    setBroker(null);
+  };
 
   // Use the actual properties hook
   const { properties, loading: isLoading, error, searchProperties } = useProperties(type, filters);
-  const { favorites, toggleFavorite } = useWishlist();
+  const { pgFavorites, rentFavorites, toggleFavorite, setAllProperties, allProperties, isInitialized } = useWishlist();
+
+  // Load locations from constants
+  useEffect(() => {
+    const options = [
+      { value: '', label: 'All Locations' },
+      ...SILIGURI_LOCATIONS.map(location => ({
+        value: location.toLowerCase().replace(/\s+/g, ''),
+        label: location
+      }))
+    ];
+    setLocationOptions(options);
+    setLoadingLocations(false);
+  }, []);
+
+  // Set properties in context for wishlist (only after initialization and if not already loaded from localStorage)
+  useEffect(() => {
+    if (isInitialized && properties && properties.length > 0 && allProperties.length === 0) {
+      setAllProperties(properties);
+    }
+  }, [isInitialized, properties, setAllProperties, allProperties.length]);
 
   // Debug: Log properties to see if there are duplicates
-  React.useEffect(() => {
+  useEffect(() => {
     if (properties && properties.length > 0) {
       console.log('Properties data:', properties);
       const ids = properties.map(p => p.id);
@@ -95,54 +139,46 @@ const PropertyListings = ({ type = 'both' }) => {
         transition={{ duration: 0.6, delay: 0.2 }}
       >
         {/* Search Bar */}
-        <div className="bg-gray-100 dark:bg-gray-800 rounded-2xl p-4 md:p-6 shadow-lg">
-          <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center">
-            <div className="flex-1 relative w-full">
-              <MagnifyingGlassIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+        <div className="bg-gray-100 dark:bg-gray-800 rounded-2xl p-3 md:p-6 shadow-lg">
+          <div className="flex flex-row gap-2 md:gap-4 items-center">
+            {/* Search Input */}
+            <div className="flex-1 relative min-w-0">
+              <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input
                 type="text"
-                placeholder="Search properties..."
-                className="w-full pl-12 pr-4 py-3 md:py-4 bg-white dark:bg-gray-700 border-0 rounded-xl text-gray-900 dark:text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-200"
+                placeholder="Search..."
+                className="w-full pl-9 pr-3 py-2 bg-white dark:bg-gray-700 border-0 rounded-lg text-gray-900 dark:text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-200 text-sm"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
               />
             </div>
             
-            <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
-              <motion.button
-                className="flex items-center justify-center px-4 md:px-6 py-3 md:py-4 bg-green-500 hover:bg-green-600 text-white rounded-xl font-medium transition-all duration-200 shadow-md hover:shadow-lg"
-                onClick={handleSearch}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                <MagnifyingGlassIcon className="h-5 w-5 mr-2" />
-                <span className="hidden sm:inline">Search</span>
-              </motion.button>
-              
-              <motion.button
-                className="flex items-center justify-center px-4 md:px-6 py-3 md:py-4 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-medium transition-all duration-200 shadow-md hover:shadow-lg"
-                onClick={() => setShowFilters(!showFilters)}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                <FunnelIcon className="h-5 w-5 mr-2" />
-                <span className="hidden sm:inline">Filters</span>
-              </motion.button>
-              
-              <ModernDropdown
-                className="w-full sm:w-auto sm:min-w-[180px]"
-                options={[
-                  { value: 'newest', label: 'Newest' },
-                  { value: 'price-low', label: 'Price: Low to High' },
-                  { value: 'price-high', label: 'Price: High to Low' },
-                  { value: 'rating', label: 'Rating' }
-                ]}
-                value={sortBy}
-                onChange={setSortBy}
-                placeholder="Sort by"
-              />
-            </div>
+            {/* Search Button */}
+            <motion.button
+              className="flex items-center justify-center px-3 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg font-medium transition-all duration-200 shadow-md hover:shadow-lg"
+              onClick={handleSearch}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              <MagnifyingGlassIcon className="h-4 w-4" />
+            </motion.button>
+            
+            {/* Filter Button */}
+            <motion.button
+              className="flex items-center justify-center px-3 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-medium transition-all duration-200 shadow-md hover:shadow-lg relative"
+              onClick={() => setShowFilters(!showFilters)}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              <FunnelIcon className="h-4 w-4" />
+              {/* Filter count badge */}
+              {Object.values(filters).some(value => value !== '' && value !== null && value !== undefined) && (
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-4 w-4 flex items-center justify-center">
+                  {Object.values(filters).filter(value => value !== '' && value !== null && value !== undefined).length}
+                </span>
+              )}
+            </motion.button>
           </div>
         </div>
 
@@ -160,14 +196,21 @@ const PropertyListings = ({ type = 'both' }) => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <ModernDropdown
                     options={[
-                      { value: '', label: 'All Locations' },
-                      { value: 'sevoke', label: 'Sevoke Road' },
-                      { value: 'hillcart', label: 'Hill Cart Road' },
-                      { value: 'pradhan', label: 'Pradhan Nagar' }
+                      { value: 'newest', label: 'Newest' },
+                      { value: 'price-low', label: 'Price: Low to High' },
+                      { value: 'price-high', label: 'Price: High to Low' }
                     ]}
+                    value={sortBy}
+                    onChange={setSortBy}
+                    placeholder="Sort by"
+                  />
+                  
+                  <SearchableDropdown
+                    options={locationOptions}
                     value={filters.location}
                     onChange={(value) => handleFilterChange('location', value)}
                     placeholder="All Locations"
+                    searchPlaceholder="Search locations..."
                   />
                   
                   <ModernDropdown
@@ -207,24 +250,32 @@ const PropertyListings = ({ type = 'both' }) => {
       {/* Error State */}
       {error && (
         <motion.div 
-          className="text-center py-16"
+          className="text-center py-20"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.6 }}
         >
-          <div className="text-6xl mb-4">⚠️</div>
-          <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
-            Error loading properties
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400 mb-4">
-            {error}
-          </p>
-          <button 
-            onClick={() => window.location.reload()}
-            className="px-6 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-medium transition-all duration-200"
-          >
-            Try Again
-          </button>
+          <div className="max-w-md mx-auto">
+            <div className="w-24 h-24 mx-auto mb-8 bg-gradient-to-br from-red-100 to-red-200 dark:from-red-900/20 dark:to-red-800/20 rounded-2xl flex items-center justify-center shadow-lg">
+              <svg className="w-12 h-12 text-red-500 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+              </svg>
+            </div>
+            <h3 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+              Error loading properties
+            </h3>
+            <p className="text-lg text-gray-600 dark:text-gray-400 mb-8 leading-relaxed">
+              {error}
+            </p>
+            <motion.button 
+              onClick={() => window.location.reload()}
+              className="px-6 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-medium transition-all duration-200 shadow-md hover:shadow-lg"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              Try Again
+            </motion.button>
+          </div>
         </motion.div>
       )}
 
@@ -238,36 +289,75 @@ const PropertyListings = ({ type = 'both' }) => {
           initial="hidden"
           animate="visible"
         >
-          {properties.map((property, index) => (
-            <PropertyCard
-              key={`${property.id}-${index}`}
-              property={property}
-              index={index}
-              wishlist={Array.from(favorites)}
-              onToggleWishlist={toggleFavorite}
-              variants={itemVariants}
-              whileHover={{ y: -8 }}
-            />
-          ))}
+          {properties.map((property, index) => {
+            const allFavorites = Array.from(pgFavorites).concat(Array.from(rentFavorites));
+            return (
+              <PropertyCard
+                key={`${property.id}-${index}`}
+                property={property}
+                index={index}
+                wishlist={allFavorites}
+                onToggleWishlist={toggleFavorite}
+                onBrokerCardOpen={handleBrokerCardOpen}
+                variants={itemVariants}
+                whileHover={{ y: -8 }}
+              />
+            );
+          })}
         </motion.div>
       )}
       {/* No Results */}
       {!isLoading && !error && properties.length === 0 && (
         <motion.div 
-          className="text-center py-16"
+          className="text-center py-20"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.6 }}
         >
-          <div className="text-6xl mb-4">🏠</div>
-          <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
-            No properties found
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400">
-            Try adjusting your search criteria
-          </p>
+          <div className="max-w-md mx-auto">
+            <div className="w-24 h-24 mx-auto mb-8 bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-800 rounded-2xl flex items-center justify-center shadow-lg">
+              <svg className="w-12 h-12 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
+            </div>
+            <h3 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+              No properties found
+            </h3>
+            <p className="text-lg text-gray-600 dark:text-gray-400 mb-8 leading-relaxed">
+              We couldn't find any properties matching your search criteria. Try adjusting your filters or search terms.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <motion.button
+                onClick={() => {
+                  setSearchTerm('');
+                  setFilters({ location: '', priceRange: '', amenities: [], furnished: '' });
+                  setShowFilters(false);
+                }}
+                className="px-6 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-medium transition-all duration-200 shadow-md hover:shadow-lg"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                Clear All Filters
+              </motion.button>
+              <motion.button
+                onClick={() => setShowFilters(true)}
+                className="px-6 py-3 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-xl font-medium transition-all duration-200 shadow-md hover:shadow-lg"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                Adjust Filters
+              </motion.button>
+            </div>
+          </div>
         </motion.div>
       )}
+
+      {/* Broker Card Modal */}
+      <BrokerCard 
+        isOpen={showBrokerCard}
+        onClose={handleBrokerCardClose}
+        broker={broker}
+      />
     </div>
   );
 };

@@ -3,11 +3,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   QuestionMarkCircleIcon,
   XMarkIcon,
-  PlayIcon,
-  BookOpenIcon,
-  ChatBubbleLeftRightIcon,
-  SparklesIcon
+  PhoneIcon
 } from '@heroicons/react/24/outline';
+import { ChatBubbleLeftRightIcon as WhatsAppIcon } from '@heroicons/react/24/solid';
 import { useOnboarding } from '../../contexts/OnboardingContext';
 import Button from './Button';
 import Card from './Card';
@@ -18,50 +16,31 @@ const HelpWidget = () => {
 
   const helpOptions = [
     {
-      id: 'tour',
-      title: 'Take the Tour',
-      description: hasCompletedOnboarding 
-        ? 'Revisit the guided tour of all features'
-        : 'Get started with a guided tour',
-      icon: PlayIcon,
+      id: 'whatsapp',
+      title: 'WhatsApp Support',
+      description: 'Chat with us for general inquiries',
+      icon: WhatsAppIcon,
       action: () => {
-        startOnboarding('main');
+        // Open WhatsApp with a pre-filled message
+        const phoneNumber = '919876543210'; // Replace with actual WhatsApp number
+        const message = 'Hi! I need help with Siliguri Rentals.';
+        window.open(`https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`, '_blank');
         setIsOpen(false);
       },
       color: 'text-green-600 dark:text-green-400'
     },
     {
-      id: 'search-help',
-      title: 'Search Help',
-      description: 'Learn how to use our smart search features',
-      icon: SparklesIcon,
+      id: 'emergency',
+      title: 'Emergency Rent Booking',
+      description: 'Call us for urgent rental assistance',
+      icon: PhoneIcon,
       action: () => {
-        startFeatureTour('search');
+        // Open phone dialer with emergency number
+        const phoneNumber = '919876543210'; // Replace with actual emergency number
+        window.open(`tel:${phoneNumber}`, '_self');
         setIsOpen(false);
       },
-      color: 'text-blue-600 dark:text-blue-400'
-    },
-    {
-      id: 'favorites-help',
-      title: 'Favorites & Compare',
-      description: 'Manage your saved properties and comparisons',
-      icon: BookOpenIcon,
-      action: () => {
-        startFeatureTour('favorites');
-        setIsOpen(false);
-      },
-      color: 'text-purple-600 dark:text-purple-400'
-    },
-    {
-      id: 'contact',
-      title: 'Contact Support',
-      description: 'Get in touch with our support team',
-      icon: ChatBubbleLeftRightIcon,
-      action: () => {
-        // This would open a contact form or chat widget
-        window.open('mailto:support@siliguri-rentals.com', '_blank');
-      },
-      color: 'text-orange-600 dark:text-orange-400'
+      color: 'text-red-600 dark:text-red-400'
     }
   ];
 
@@ -73,12 +52,89 @@ const HelpWidget = () => {
     <>
       {/* Help Button */}
       <motion.button
-        className="fixed bottom-6 right-6 z-40 p-4 bg-primary-600 hover:bg-primary-700 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-300 group"
+        className="fixed bottom-6 right-6 z-40 p-4 bg-green-500 hover:bg-green-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-300 group overflow-visible"
         onClick={toggleHelp}
-        whileHover={{ scale: 1.1 }}
+        whileHover={{ scale: 1.15 }}
         whileTap={{ scale: 0.9 }}
         data-tour="help-button"
+        animate={{
+          scale: [1, 1.08, 1],
+          rotate: [0, 3, -3, 0],
+          y: [0, -2, 0],
+          boxShadow: [
+            "0 10px 25px rgba(34, 197, 94, 0.3)",
+            "0 15px 35px rgba(34, 197, 94, 0.5)",
+            "0 10px 25px rgba(34, 197, 94, 0.3)"
+          ]
+        }}
+        transition={{
+          duration: 1.5,
+          repeat: Infinity,
+          ease: "easeInOut"
+        }}
+        style={{
+          filter: "drop-shadow(0 0 10px rgba(34, 197, 94, 0.4))"
+        }}
       >
+        {/* Pulsing Ring Animation */}
+        <motion.div
+          className="absolute inset-0 rounded-full border-2 border-green-400"
+          animate={{
+            scale: [1, 1.4, 1],
+            opacity: [0.7, 0, 0.7]
+          }}
+          transition={{
+            duration: 2,
+            repeat: Infinity,
+            ease: "easeOut"
+          }}
+        />
+        
+        {/* Secondary Ring Animation */}
+        <motion.div
+          className="absolute inset-0 rounded-full border border-green-300"
+          animate={{
+            scale: [1, 1.6, 1],
+            opacity: [0.5, 0, 0.5]
+          }}
+          transition={{
+            duration: 2,
+            repeat: Infinity,
+            ease: "easeOut",
+            delay: 0.5
+          }}
+        />
+        
+        {/* Floating Particles */}
+        <motion.div
+          className="absolute -top-2 -right-2 w-2 h-2 bg-yellow-400 rounded-full"
+          animate={{
+            y: [0, -10, 0],
+            opacity: [0, 1, 0],
+            scale: [0.5, 1, 0.5]
+          }}
+          transition={{
+            duration: 2,
+            repeat: Infinity,
+            ease: "easeInOut",
+            delay: 0.3
+          }}
+        />
+        
+        <motion.div
+          className="absolute -top-1 -left-2 w-1.5 h-1.5 bg-yellow-300 rounded-full"
+          animate={{
+            y: [0, -8, 0],
+            opacity: [0, 1, 0],
+            scale: [0.3, 0.8, 0.3]
+          }}
+          transition={{
+            duration: 2.2,
+            repeat: Infinity,
+            ease: "easeInOut",
+            delay: 0.8
+          }}
+        />
         <AnimatePresence mode="wait">
           {isOpen ? (
             <motion.div
@@ -98,15 +154,16 @@ const HelpWidget = () => {
               exit={{ rotate: -90, opacity: 0 }}
               transition={{ duration: 0.2 }}
             >
-              <QuestionMarkCircleIcon className="h-6 w-6" />
+              <WhatsAppIcon className="h-6 w-6" />
             </motion.div>
           )}
         </AnimatePresence>
         
+        
         {/* Tooltip */}
         <div className="absolute bottom-full right-0 mb-2 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
           <div className="bg-gray-900 text-white text-sm px-3 py-2 rounded-lg whitespace-nowrap">
-            Need help?
+            Chat with us on WhatsApp
             <div className="absolute top-full right-4 w-2 h-2 bg-gray-900 transform rotate-45 -mt-1"></div>
           </div>
         </div>
@@ -139,15 +196,15 @@ const HelpWidget = () => {
                   {/* Header */}
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center space-x-2">
-                      <div className="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <QuestionMarkCircleIcon className="h-5 w-5 text-primary-600 dark:text-primary-400" />
+                      <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                        <WhatsAppIcon className="h-5 w-5 text-green-600 dark:text-green-400" />
                       </div>
                       <div>
                         <h3 className="font-semibold text-gray-900 dark:text-gray-100">
-                          How can we help?
+                          Need Help?
                         </h3>
                         <p className="text-sm text-gray-500 dark:text-gray-400">
-                          Get familiar with our features
+                          Contact us for support
                         </p>
                       </div>
                     </div>
@@ -194,16 +251,10 @@ const HelpWidget = () => {
 
                   {/* Footer */}
                   <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
-                    <div className="flex items-center justify-between text-sm">
+                    <div className="text-center text-sm">
                       <span className="text-gray-500 dark:text-gray-400">
-                        Need more help?
+                        Available 24/7 for your rental needs
                       </span>
-                      <a 
-                        href="mailto:support@siliguri-rentals.com"
-                        className="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium"
-                      >
-                        Contact us
-                      </a>
                     </div>
                   </div>
                 </Card>

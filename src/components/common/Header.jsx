@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bars3Icon, XMarkIcon, HomeIcon, BuildingOfficeIcon, HeartIcon } from '@heroicons/react/24/outline';
 import Button from '../ui/Button';
-import ThemeToggle from '../ui/ThemeToggle';
 import { useWishlist } from '../../contexts/WishlistContext';
+import appLogo from '../../assets/app-logo.png';
 
 const Header = ({ onToggleWishlist }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
-  const { getFavoriteCount } = useWishlist();
+  const navigate = useNavigate();
+  const { getTotalFavoriteCount } = useWishlist();
 
   const navigation = [
     { name: 'Home', href: '/', icon: HomeIcon },
@@ -26,7 +27,7 @@ const Header = ({ onToggleWishlist }) => {
 
   return (
     <motion.header 
-      className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl shadow-soft dark:shadow-soft-dark sticky top-0 z-40 border-b border-gray-200/60 dark:border-gray-700/60"
+      className="bg-white/95 dark:bg-gray-900/10 backdrop-blur-xl shadow-lg sticky top-0 z-40 border-b border-white/20 dark:border-gray-700/30"
       initial={{ y: -100 }}
       animate={{ y: 0 }}
       transition={{ duration: 0.3 }}
@@ -36,11 +37,15 @@ const Header = ({ onToggleWishlist }) => {
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-3 group">
             <motion.div 
-              className="gradient-primary text-white p-3 rounded-2xl shadow-lg group-hover:shadow-xl transition-all duration-300"
+              className="p-2 rounded-2xl shadow-lg group-hover:shadow-xl transition-all duration-300 bg-white dark:bg-gray-800"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
             >
-              <HomeIcon className="h-6 w-6" />
+              <img 
+                src={appLogo} 
+                alt="Siliguri Rentals Logo" 
+                className="h-8 w-8 object-contain"
+              />
             </motion.div>
             <div>
               <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
@@ -87,8 +92,6 @@ const Header = ({ onToggleWishlist }) => {
 
           {/* CTA Buttons */}
           <div className="hidden md:flex items-center space-x-3">
-            <ThemeToggle variant="button" data-tour="theme-toggle" />
-            
             {/* Wishlist Button */}
             <motion.button
               className="relative p-2.5 rounded-xl text-gray-700 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all duration-200"
@@ -97,14 +100,14 @@ const Header = ({ onToggleWishlist }) => {
               data-tour="wishlist-button"
             >
               <HeartIcon className="h-6 w-6" />
-              {getFavoriteCount() > 0 && (
+              {getTotalFavoriteCount() > 0 && (
                 <motion.div
                   className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center"
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
                   transition={{ type: "spring", stiffness: 500, damping: 30 }}
                 >
-                  {getFavoriteCount()}
+                  {getTotalFavoriteCount()}
                 </motion.div>
               )}
             </motion.button>
@@ -116,22 +119,11 @@ const Header = ({ onToggleWishlist }) => {
               <Button 
                 variant="ghost" 
                 size="sm"
-                onClick={() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })}
+                onClick={() => navigate('/contact')}
                 data-tour="list-property-button"
               >
                 List Property
               </Button>
-            </motion.div>
-            
-            <motion.div
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              <Link to="/admin/login">
-                <Button size="sm" className="shadow-lg hover:shadow-xl">
-                  Admin Login
-                </Button>
-              </Link>
             </motion.div>
           </div>
 
@@ -144,14 +136,12 @@ const Header = ({ onToggleWishlist }) => {
               whileTap={{ scale: 0.95 }}
             >
               <HeartIcon className="h-5 w-5" />
-              {getFavoriteCount() > 0 && (
+              {getTotalFavoriteCount() > 0 && (
                 <div className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-4 w-4 flex items-center justify-center">
-                  {getFavoriteCount()}
+                  {getTotalFavoriteCount()}
                 </div>
               )}
             </motion.button>
-            
-            <ThemeToggle variant="button" />
             
             <motion.button
               className="p-2.5 rounded-xl text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all duration-200"
@@ -196,7 +186,7 @@ const Header = ({ onToggleWishlist }) => {
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.3 }}
           >
-            <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl px-4 py-4 space-y-2">
+            <div className="bg-white/100 dark:bg-gray-900/10 backdrop-blur-xl shadow-lg px-4 py-4 space-y-2 border-t border-white/20 dark:border-gray-700/30">
             {navigation.map((item, index) => (
               <motion.div
                 key={item.name}
@@ -234,16 +224,11 @@ const Header = ({ onToggleWishlist }) => {
                   size="sm"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+                    navigate('/contact');
                   }}
                 >
                   List Property
                 </Button>
-                <Link to="/admin/login" onClick={() => setMobileMenuOpen(false)}>
-                  <Button fullWidth size="sm">
-                    Admin Login
-                  </Button>
-                </Link>
               </div>
             </motion.div>
             </div>

@@ -15,14 +15,36 @@ const PropertyCard = ({
   index = 0, 
   wishlist = [], 
   onToggleWishlist,
+  onBrokerCardOpen,
   className = "",
   variants = null,
   whileHover = { y: -8 }
 }) => {
   const isInWishlist = wishlist.includes(property.id);
+  const propertyType = property.type || 'rent'; // Default to 'rent' if type is not specified
   
   // Get property image - use actual image if available, otherwise placeholder
-  const propertyImage = property.image || property.imageUrl || `https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80`;
+  const getPropertyImage = () => {
+    // First try the new media array structure
+    if (property.media && Array.isArray(property.media) && property.media.length > 0) {
+      const firstMedia = property.media[0];
+      // Handle both URL string and object with url property
+      if (typeof firstMedia === 'string') {
+        return firstMedia;
+      } else if (firstMedia.url) {
+        return firstMedia.url;
+      }
+    }
+    
+    // Fallback to old structure
+    if (property.image) return property.image;
+    if (property.imageUrl) return property.imageUrl;
+    
+    // Default placeholder image
+    return `https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80`;
+  };
+  
+  const propertyImage = getPropertyImage();
   
   // Get property title
   const propertyTitle = property.title || property.name || 'Property';
@@ -32,18 +54,23 @@ const PropertyCard = ({
   
   // Get property price
   const propertyPrice = property.type === 'rent' 
-    ? property.rent || property.price || 0
-    : property.minPrice || property.price || 0;
+    ? property.rent || property.price || property.minPrice || 0
+    : property.minPrice || property.price || property.rent || 0;
   
   // Get amenities
   const amenities = property.amenities || [];
   
-  // Get rating and reviews
-  const rating = property.rating || 4.0;
-  const reviews = property.reviews || 0;
+  // Rating and reviews removed - not tracking this anymore
   
   // Check if verified
   const isVerified = property.verified || property.isVerified || false;
+
+  // Handle call button click
+  const handleCallClick = () => {
+    if (onBrokerCardOpen) {
+      onBrokerCardOpen();
+    }
+  };
 
   return (
     <motion.div
@@ -86,14 +113,6 @@ const PropertyCard = ({
           </div>
         )}
         
-        {/* Rating Badge */}
-        <div className="absolute bottom-4 left-4">
-          <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm px-2 py-1 rounded-lg flex items-center text-xs font-semibold text-gray-800 dark:text-gray-200">
-            <span className="text-yellow-500 mr-1">★</span>
-            {rating} ({reviews})
-          </div>
-        </div>
-        
         {/* Wishlist Button */}
         {onToggleWishlist && (
           <motion.button
@@ -104,7 +123,7 @@ const PropertyCard = ({
             }`}
             onClick={(e) => {
               e.preventDefault();
-              onToggleWishlist(property.id);
+              onToggleWishlist(property.id, propertyType);
             }}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
@@ -176,6 +195,7 @@ const PropertyCard = ({
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               title="Quick Call"
+              onClick={handleCallClick}
             >
               <PhoneIcon className="h-4 w-4" />
             </motion.button>

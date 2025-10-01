@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer, useEffect } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 
 const WishlistContext = createContext();
 
@@ -12,16 +12,21 @@ export const useWishlist = () => {
 
 // Initial state
 const initialState = {
-  favorites: new Set(),
+  pgFavorites: new Set(),
+  rentFavorites: new Set(),
   compareList: [],
   recentlyViewed: [],
-  savedSearches: []
+  savedSearches: [],
+  allProperties: [],
+  isInitialized: false
 };
 
 // Action types
 const actionTypes = {
-  ADD_TO_FAVORITES: 'ADD_TO_FAVORITES',
-  REMOVE_FROM_FAVORITES: 'REMOVE_FROM_FAVORITES',
+  ADD_TO_PG_FAVORITES: 'ADD_TO_PG_FAVORITES',
+  REMOVE_FROM_PG_FAVORITES: 'REMOVE_FROM_PG_FAVORITES',
+  ADD_TO_RENT_FAVORITES: 'ADD_TO_RENT_FAVORITES',
+  REMOVE_FROM_RENT_FAVORITES: 'REMOVE_FROM_RENT_FAVORITES',
   TOGGLE_FAVORITE: 'TOGGLE_FAVORITE',
   ADD_TO_COMPARE: 'ADD_TO_COMPARE',
   REMOVE_FROM_COMPARE: 'REMOVE_FROM_COMPARE',
@@ -29,38 +34,70 @@ const actionTypes = {
   ADD_TO_RECENTLY_VIEWED: 'ADD_TO_RECENTLY_VIEWED',
   SAVE_SEARCH: 'SAVE_SEARCH',
   REMOVE_SAVED_SEARCH: 'REMOVE_SAVED_SEARCH',
-  LOAD_FROM_STORAGE: 'LOAD_FROM_STORAGE'
+  LOAD_FROM_STORAGE: 'LOAD_FROM_STORAGE',
+  SET_ALL_PROPERTIES: 'SET_ALL_PROPERTIES',
+  INITIALIZE: 'INITIALIZE'
 };
 
 // Reducer
 const wishlistReducer = (state, action) => {
   switch (action.type) {
-    case actionTypes.ADD_TO_FAVORITES:
+    case actionTypes.ADD_TO_PG_FAVORITES:
       return {
         ...state,
-        favorites: new Set([...state.favorites, action.payload])
+        pgFavorites: new Set([...state.pgFavorites, action.payload])
       };
 
-    case actionTypes.REMOVE_FROM_FAVORITES: {
-      const newFavorites = new Set(state.favorites);
-      newFavorites.delete(action.payload);
+    case actionTypes.REMOVE_FROM_PG_FAVORITES: {
+      const newPgFavorites = new Set(state.pgFavorites);
+      newPgFavorites.delete(action.payload);
       return {
         ...state,
-        favorites: newFavorites
+        pgFavorites: newPgFavorites
+      };
+    }
+
+    case actionTypes.ADD_TO_RENT_FAVORITES:
+      return {
+        ...state,
+        rentFavorites: new Set([...state.rentFavorites, action.payload])
+      };
+
+    case actionTypes.REMOVE_FROM_RENT_FAVORITES: {
+      const newRentFavorites = new Set(state.rentFavorites);
+      newRentFavorites.delete(action.payload);
+      return {
+        ...state,
+        rentFavorites: newRentFavorites
       };
     }
 
     case actionTypes.TOGGLE_FAVORITE: {
-      const favorites = new Set(state.favorites);
-      if (favorites.has(action.payload)) {
-        favorites.delete(action.payload);
-      } else {
-        favorites.add(action.payload);
+      const { propertyId, propertyType } = action.payload;
+      if (propertyType === 'pg') {
+        const pgFavorites = new Set(state.pgFavorites);
+        if (pgFavorites.has(propertyId)) {
+          pgFavorites.delete(propertyId);
+        } else {
+          pgFavorites.add(propertyId);
+        }
+        return {
+          ...state,
+          pgFavorites
+        };
+      } else if (propertyType === 'rent') {
+        const rentFavorites = new Set(state.rentFavorites);
+        if (rentFavorites.has(propertyId)) {
+          rentFavorites.delete(propertyId);
+        } else {
+          rentFavorites.add(propertyId);
+        }
+        return {
+          ...state,
+          rentFavorites
+        };
       }
-      return {
-        ...state,
-        favorites
-      };
+      return state;
     }
 
     case actionTypes.ADD_TO_COMPARE: {
@@ -120,7 +157,21 @@ const wishlistReducer = (state, action) => {
       return {
         ...state,
         ...action.payload,
-        favorites: new Set(action.payload.favorites || [])
+        pgFavorites: new Set(action.payload.pgFavorites || []),
+        rentFavorites: new Set(action.payload.rentFavorites || []),
+        allProperties: action.payload.allProperties || []
+      };
+
+    case actionTypes.SET_ALL_PROPERTIES:
+      return {
+        ...state,
+        allProperties: action.payload
+      };
+
+    case actionTypes.INITIALIZE:
+      return {
+        ...state,
+        isInitialized: true
       };
 
     default:
@@ -140,13 +191,21 @@ export const WishlistProvider = ({ children }) => {
         dispatch({ 
           type: actionTypes.LOAD_FROM_STORAGE, 
           payload: {
-            ...parsed,
-            favorites: parsed.favorites || []
+            pgFavorites: parsed.pgFavorites || [],
+            rentFavorites: parsed.rentFavorites || [],
+            compareList: parsed.compareList || [],
+            recentlyViewed: parsed.recentlyViewed || [],
+            savedSearches: parsed.savedSearches || [],
+            allProperties: parsed.allProperties || []
           }
         });
       }
+      // Mark as initialized whether data was loaded or not
+      dispatch({ type: actionTypes.INITIALIZE });
     } catch (error) {
       console.error('Error loading wishlist from localStorage:', error);
+      // Still mark as initialized even if there was an error
+      dispatch({ type: actionTypes.INITIALIZE });
     }
   }, []);
 
@@ -154,10 +213,12 @@ export const WishlistProvider = ({ children }) => {
   useEffect(() => {
     try {
       const dataToSave = {
-        favorites: Array.from(state.favorites),
+        pgFavorites: Array.from(state.pgFavorites),
+        rentFavorites: Array.from(state.rentFavorites),
         compareList: state.compareList,
         recentlyViewed: state.recentlyViewed,
-        savedSearches: state.savedSearches
+        savedSearches: state.savedSearches,
+        allProperties: state.allProperties
       };
       localStorage.setItem('siliguri-rentals-wishlist', JSON.stringify(dataToSave));
     } catch (error) {
@@ -166,16 +227,24 @@ export const WishlistProvider = ({ children }) => {
   }, [state]);
 
   // Action creators
-  const addToFavorites = (propertyId) => {
-    dispatch({ type: actionTypes.ADD_TO_FAVORITES, payload: propertyId });
+  const addToPgFavorites = (propertyId) => {
+    dispatch({ type: actionTypes.ADD_TO_PG_FAVORITES, payload: propertyId });
   };
 
-  const removeFromFavorites = (propertyId) => {
-    dispatch({ type: actionTypes.REMOVE_FROM_FAVORITES, payload: propertyId });
+  const removeFromPgFavorites = (propertyId) => {
+    dispatch({ type: actionTypes.REMOVE_FROM_PG_FAVORITES, payload: propertyId });
   };
 
-  const toggleFavorite = (propertyId) => {
-    dispatch({ type: actionTypes.TOGGLE_FAVORITE, payload: propertyId });
+  const addToRentFavorites = (propertyId) => {
+    dispatch({ type: actionTypes.ADD_TO_RENT_FAVORITES, payload: propertyId });
+  };
+
+  const removeFromRentFavorites = (propertyId) => {
+    dispatch({ type: actionTypes.REMOVE_FROM_RENT_FAVORITES, payload: propertyId });
+  };
+
+  const toggleFavorite = (propertyId, propertyType) => {
+    dispatch({ type: actionTypes.TOGGLE_FAVORITE, payload: { propertyId, propertyType } });
   };
 
   const addToCompare = (property) => {
@@ -210,9 +279,23 @@ export const WishlistProvider = ({ children }) => {
     dispatch({ type: actionTypes.REMOVE_SAVED_SEARCH, payload: index });
   };
 
+  const setAllProperties = useCallback((properties) => {
+    dispatch({ type: actionTypes.SET_ALL_PROPERTIES, payload: properties });
+  }, []);
+
   // Utility functions
-  const isFavorite = (propertyId) => {
-    return state.favorites.has(propertyId);
+  const isPgFavorite = (propertyId) => {
+    return state.pgFavorites.has(propertyId);
+  };
+
+  const isRentFavorite = (propertyId) => {
+    return state.rentFavorites.has(propertyId);
+  };
+
+  const isFavorite = (propertyId, propertyType) => {
+    if (propertyType === 'pg') return state.pgFavorites.has(propertyId);
+    if (propertyType === 'rent') return state.rentFavorites.has(propertyId);
+    return false;
   };
 
   const isInCompare = (propertyId) => {
@@ -223,8 +306,16 @@ export const WishlistProvider = ({ children }) => {
     return state.compareList.length < 3;
   };
 
-  const getFavoriteCount = () => {
-    return state.favorites.size;
+  const getPgFavoriteCount = () => {
+    return state.pgFavorites.size;
+  };
+
+  const getRentFavoriteCount = () => {
+    return state.rentFavorites.size;
+  };
+
+  const getTotalFavoriteCount = () => {
+    return state.pgFavorites.size + state.rentFavorites.size;
   };
 
   const getCompareCount = () => {
@@ -233,14 +324,19 @@ export const WishlistProvider = ({ children }) => {
 
   const value = {
     // State
-    favorites: state.favorites,
+    pgFavorites: state.pgFavorites,
+    rentFavorites: state.rentFavorites,
     compareList: state.compareList,
     recentlyViewed: state.recentlyViewed,
     savedSearches: state.savedSearches,
+    allProperties: state.allProperties,
+    isInitialized: state.isInitialized,
     
     // Actions
-    addToFavorites,
-    removeFromFavorites,
+    addToPgFavorites,
+    removeFromPgFavorites,
+    addToRentFavorites,
+    removeFromRentFavorites,
     toggleFavorite,
     addToCompare,
     removeFromCompare,
@@ -248,12 +344,17 @@ export const WishlistProvider = ({ children }) => {
     addToRecentlyViewed,
     saveSearch,
     removeSavedSearch,
+    setAllProperties,
     
     // Utilities
+    isPgFavorite,
+    isRentFavorite,
     isFavorite,
     isInCompare,
     canAddToCompare,
-    getFavoriteCount,
+    getPgFavoriteCount,
+    getRentFavoriteCount,
+    getTotalFavoriteCount,
     getCompareCount
   };
 

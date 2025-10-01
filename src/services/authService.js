@@ -112,36 +112,67 @@ export const signInAdminWithGoogleRedirect = async () => {
 // Handle redirect result after Google sign-in
 export const handleGoogleRedirectResult = async () => {
   try {
+    console.log('🔍 [DEBUG] Starting Google redirect result handling...');
     const result = await getRedirectResult(auth);
-    if (!result) return null;
+    console.log('🔍 [DEBUG] Redirect result:', result);
     
-    const user = result.user;
-    
-    // For now, allow any authenticated user to proceed
-    // TODO: Implement proper admin role checking
-    const userData = {
-      name: user.displayName,
-      email: user.email,
-      phone: '',
-      role: USER_ROLES.ADMIN, // Temporarily set as admin for testing
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      provider: 'google',
-      photoURL: user.photoURL
-    };
-    
-    // Try to create/update user document, but don't fail if it doesn't work
-    try {
-      const userDocRef = doc(db, 'users', user.uid);
-      await setDoc(userDocRef, userData);
-    } catch (docError) {
-      console.warn('Could not save user data to Firestore:', docError);
-      // Continue anyway - user is still authenticated
+    if (!result) {
+      console.log('🔍 [DEBUG] No redirect result found');
+      return null;
     }
     
+    const user = result.user;
+    console.log('🔍 [DEBUG] User from redirect:', {
+      uid: user.uid,
+      email: user.email,
+      displayName: user.displayName,
+      photoURL: user.photoURL
+    });
+    
+    // Check if user exists in our database
+    const userDocRef = doc(db, 'users', user.uid);
+    console.log('🔍 [DEBUG] Checking user document in Firestore...');
+    const userDoc = await getDoc(userDocRef);
+    console.log('🔍 [DEBUG] User document exists:', userDoc.exists());
+    
+    let userData = userDoc.data();
+    console.log('🔍 [DEBUG] Current user data:', userData);
+    
+    if (!userData) {
+      console.log('🔍 [DEBUG] Creating new user document...');
+      // Create user document if it doesn't exist
+      userData = {
+        name: user.displayName,
+        email: user.email,
+        phone: '',
+        role: USER_ROLES.USER, // Default role - change to ADMIN in Firebase console
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        provider: 'google',
+        photoURL: user.photoURL
+      };
+      
+      await setDoc(userDocRef, userData);
+      console.warn('🔍 [DEBUG] New Google user created. Please set admin role in Firebase console.');
+      console.log('🔍 [DEBUG] Created user data:', userData);
+    }
+    
+    // Check if user is admin
+    console.log('🔍 [DEBUG] Checking admin role...');
+    console.log('🔍 [DEBUG] User role:', userData.role);
+    console.log('🔍 [DEBUG] Required role:', USER_ROLES.ADMIN);
+    console.log('🔍 [DEBUG] Is admin?', userData.role === USER_ROLES.ADMIN);
+    
+    if (userData.role !== USER_ROLES.ADMIN) {
+      console.log('🔍 [DEBUG] User is not admin, signing out...');
+      await signOut(auth);
+      throw new Error('Unauthorized: Admin access required. Please contact administrator to set admin role for your Google account.');
+    }
+    
+    console.log('🔍 [DEBUG] User is admin, returning user data');
     return { user, userData };
   } catch (error) {
-    console.error('Handle redirect result error:', error);
+    console.error('🔍 [DEBUG] Handle redirect result error:', error);
     throw error;
   }
 };
@@ -218,18 +249,22 @@ export const onAuthStateChange = (callback) => {
 // Get current user data
 export const getCurrentUserData = async (uid) => {
   try {
+    console.log('🔍 [DEBUG] getCurrentUserData - fetching data for UID:', uid);
     const userDoc = await getDoc(doc(db, 'users', uid));
-    return userDoc.exists() ? userDoc.data() : null;
+    console.log('🔍 [DEBUG] getCurrentUserData - document exists:', userDoc.exists());
+    
+    if (userDoc.exists()) {
+      const data = userDoc.data();
+      console.log('🔍 [DEBUG] getCurrentUserData - user data:', data);
+      return data;
+    } else {
+      console.log('🔍 [DEBUG] getCurrentUserData - no document found');
+      return null;
+    }
   } catch (error) {
-    console.error('Get user data error:', error);
-    // Return a default user data structure instead of throwing
-    return {
-      name: 'User',
-      email: '',
-      role: 'admin', // Default to admin for testing
-      phone: '',
-      provider: 'google'
-    };
+    console.error('🔍 [DEBUG] getCurrentUserData error:', error);
+    // Return null if there's an error - don't default to admin
+    return null;
   }
 };
 

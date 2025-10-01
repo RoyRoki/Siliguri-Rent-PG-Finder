@@ -11,7 +11,7 @@ import { useWishlist } from '../../contexts/WishlistContext';
 const Layout = () => {
   const [showWishlist, setShowWishlist] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
-  const { wishlistItems, compareList } = useWishlist();
+  const { compareList } = useWishlist();
 
   return (
     <div className="min-h-screen flex flex-col">
