@@ -6,7 +6,7 @@ import { ThemeProvider } from '../contexts/ThemeContext';
 import { WishlistProvider } from '../contexts/WishlistContext';
 import { OnboardingProvider } from '../contexts/OnboardingContext';
 
-// Public pages
+// Public pages 
 import HomePage from '../pages/user/HomePage';
 import PropertyListings from '../pages/user/PropertyListings';
 import PropertyDetails from '../pages/user/PropertyDetails';
